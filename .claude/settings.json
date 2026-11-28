@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "WebFetch(domain:ucl.ac.uk)",
+      "WebFetch(domain:www.ucl.ac.uk)",
+      "WebFetch(domain:imperial.ac.uk)",
+      "WebFetch(domain:www.imperial.ac.uk)",
+      "WebFetch(domain:lse.ac.uk)",
+      "WebFetch(domain:www.lse.ac.uk)",
+      "WebFetch(domain:kcl.ac.uk)",
+      "WebFetch(domain:www.kcl.ac.uk)",
+      "WebFetch(domain:qmul.ac.uk)",
+      "WebFetch(domain:www.qmul.ac.uk)"
+    ]
+  }
+}
