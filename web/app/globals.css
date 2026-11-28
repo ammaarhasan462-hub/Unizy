@@ -69,7 +69,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
   /* the fixed nav once scrolled: near-opaque instead of a live backdrop blur, which had to be redrawn every frame
      over the animated booklet */
   .nav-solid {
-    background: rgb(255 255 255 / 0.94);
+    background: #fff;
     border: 1px solid rgb(23 48 42 / 0.1);
   }
   .glass-strong {
@@ -206,8 +206,7 @@ html:not(.can-intro) [data-replay-intro] { display: none !important; }
    intro nothing; Intro.jsx adds .intro-out as the intro starts to fade, so the page is there to fade onto */
 html.intro-live:not(.intro-out) body > :not(#intro-root) { visibility: hidden; }
 
-/* phones: once the page scrolls, the university tabs tuck away so they don't float over the answer box and its
+/* once the page scrolls, the university tabs tuck away so they don't float over the answer box and its
    Mark button (they're back as soon as you return to the top). UniTabs.jsx sets .is-compact when scrolled. */
-@media (max-width: 760px) {
-  .uz-tabs.is-compact { opacity: 0; visibility: hidden; pointer-events: none; translate: 0 -10px; }
-}
+/* 28 Nov 2026: on laptops too, as they sat over the question card and every section below it */
+.uz-tabs.is-compact { opacity: 0; visibility: hidden; pointer-events: none; translate: 0 -10px; }

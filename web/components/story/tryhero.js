@@ -96,6 +96,9 @@ const PACKS = [
   ['STAT0003', 'Further Probability and Statistics', 'UCL'],
 ];
 const N_PACKS = PACKS.length;
+// modules with a full practice pack at every university (module_packs done, 28 Nov 2026); the live figure from
+// rpc/public_pack_count replaces it once the page loads (story.js), so the hero never shows a stale number
+export const PACKS_DONE = 477;
 
 // Phone-only header and subject chips (hidden above 760px by story.css).
 function subjRow(key) {
@@ -134,7 +137,7 @@ export const TRY_HTML = `
   <div class="th-wrap">
     <div class="th-intro">
       <div class="th-top">
-        <span class="uz-kick">UCL · Imperial · LSE · Queen Mary</span>
+        <span class="uz-kick">UCL · Imperial · Queen Mary · LSE · King’s</span>
         <button type="button" class="th-replay" data-replay-intro aria-label="Replay the intro"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.8v8.4L10 6z"/></svg>Replay intro</button>
       </div>
       <h1 class="th-h">The mark scheme your uni never&nbsp;gave&nbsp;you.</h1>
@@ -148,7 +151,7 @@ export const TRY_HTML = `
         <div class="th-findbox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
           <input id="th-find-in" data-find-in type="search" autocomplete="off" placeholder="Code or name, e.g. EC1A3 or Contract Law"></div>
         <ul class="th-res" data-find-res hidden></ul>
-        <p class="th-note">${N_PACKS} first-year modules with full practice packs, more added every week.</p>
+        <p class="th-note"><span data-packs>${PACKS_DONE}</span> modules with full practice packs, more added every week.</p>
       </form>
       <ul class="th-trust">
         <li><b>Built by a UCL student</b> who wanted the mark scheme too</li>

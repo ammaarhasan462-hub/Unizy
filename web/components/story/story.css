@@ -455,7 +455,7 @@ html[data-uni="kcl"] .uz {
 .uz, .uz-hero, .uz-stage, .uz-gap, .uz-nums, .uz-final, .uz-split, .uz-unlock { transition: background-color .5s ease, color .5s ease; }
 
 /* ---------- 0. try-it hero (Nov 2026): real question + answer box above the fold ---------- */
-.th { position: relative; background: var(--g); color: var(--gold-l); padding: 104px 0 56px; overflow: hidden; }
+.th { position: relative; background: var(--g); color: var(--gold-l); padding: 136px 0 56px; overflow: hidden; } /* clears the nav and the university tabs */
 .th::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgb(var(--gold-l-rgb) / .07) 1px, transparent 1px); background-size: 22px 22px; pointer-events: none; }
 .th-wrap { position: relative; max-width: 1200px; margin: 0 auto; padding: 0 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); grid-template-areas: "intro card" "extra card"; grid-template-rows: auto 1fr; column-gap: 56px; row-gap: 26px; align-items: start; }
 .th-intro { grid-area: intro; padding-top: 18px; }
@@ -666,3 +666,56 @@ html.lite .uz-pat { will-change: auto; }
 html.lite .site-bg { display: none; }
 html.lite .uz-mq > div, html.lite .uz-stk.spin, html.lite .cv-seal svg { animation: none !important; }
 @media (max-width: 760px) { html.lite .gap-cols { grid-template-columns: 1fr; } }
+
+/* ---------- 28 Nov 2026: shorter homepage ----------
+   How it works and the gap section are plain sections now (no pinned scroll, nothing driven frame by frame), at
+   every width. These rules come last so they win over the older desktop, phone and simple-version rules above. */
+.uz-split.sp-static { height: auto; }
+.sp-static .sp-stage { position: relative; height: auto; overflow: visible; display: grid; grid-template-columns: 1.05fr 0.95fr; }
+.sp-static .sp-left { padding: 13vh 4vw 12vh 5vw; overflow: visible; }
+.sp-static .sp-steps { margin-top: 44px; gap: 10px; }
+.sp-static .sp-step, .sp-static .sp-step:not(.on) { opacity: 1; display: grid; }
+.sp-static .sp-step p { max-height: none; }
+.sp-static .sp-step .n { background: var(--gold-b); color: var(--ink-d); }
+.sp-static .sp-right { display: flex; align-items: center; justify-content: center; clip-path: none; padding: 10vh 5vw; }
+.sp-static .sp-cards { position: relative; left: auto; top: auto; transform: none; width: min(440px, 100%); perspective: none; display: grid; gap: 26px; }
+.sp-static .sp-card { position: relative; transform: rotate(-1.5deg); will-change: auto; }
+.sp-static .sp-card + .sp-card { transform: rotate(1.2deg); margin-left: 8%; }
+.sp-static .sp-type { min-height: 0; font-size: 18px; }
+
+.gap-static { padding: 14vh 0 13vh; }
+.gap-static .gap-top { min-height: 0; padding-top: 0; }
+.gap-static .gap-banner .w { opacity: 1; }
+.gap-static .gap-banner .w.hi { color: #fff; text-shadow: 3px 3px 0 var(--ink-d); }
+.gap-static .gap-why { margin-top: 10vh; }
+.gap-static .gap-why h2 svg path { stroke-dashoffset: 0; }
+.gap-static .gap-cols { margin-top: 7vh; }
+.gap-static .gcol { will-change: auto; }
+
+.uz-final { padding: 15vh 0 14vh; }
+
+@media (max-width: 900px) {
+  .sp-static .sp-stage { display: block; }
+  .sp-static .sp-left { padding: 56px 22px 36px; }
+  .sp-static .sp-left h2 { font-size: clamp(34px, 10vw, 60px); }
+  .sp-static .sp-steps { margin-top: 26px; gap: 6px; }
+  .sp-static .sp-step h3 { font-size: 17px; }
+  .sp-static .sp-step p { font-size: 14px; }
+  .sp-static .sp-right, html.lite .sp-static .sp-right { display: flex; padding: 40px 22px 48px; }
+  .sp-static .sp-cards { width: min(420px, 100%); gap: 20px; }
+  .sp-static .sp-card + .sp-card { margin-left: 4%; }
+  .sp-static .sp-mods li:nth-child(n+4), .sp-static .sp-fix div:nth-child(n+3) { display: block; }
+  .sp-static .sp-type { font-size: 16px; }
+  .gap-static { padding: 56px 0; }
+  .gap-static .gap-why { margin-top: 36px; }
+  .gap-static .gap-cols { margin-top: 30px; grid-template-columns: 1fr; }
+  .uz-final { padding: 72px 0 64px; }
+}
+/* the simple version keeps the marked example too: it's the clearest picture of what Unizy does */
+html.lite .sp-static .sp-right { display: flex; }
+html.lite .sp-static .sp-left { padding: 13vh 4vw 12vh 5vw; }
+@media (max-width: 900px) { html.lite .sp-static .sp-left { padding: 56px 22px 36px; } }
+@media (max-width: 760px) {
+  .gap-static .gap-banner { line-height: 1; }
+  .uz-final .fn-float { display: none; } /* they covered the closing headline on phones */
+}

@@ -465,6 +465,8 @@
   }
   var POPULAR = { ucl: ['Economics BSc (Econ)', 'Law LLB', 'Medicine MBBS BSc', 'History BA', 'Psychology BSc', 'Computer Science BSc', 'Linguistics BA', 'Philosophy, Politics and Economics BSc', 'English BA', 'Politics and International Relations BSc'] };
   function lsUni() { var u = lsGet('unizy:uni'); return UNI_ORDER.indexOf(u) >= 0 ? u : null; }
+  // the student's university colours (dash.css html[data-uni] rules, the same colours as the homepage); none = Unizy's own
+  function themeUni(u) { try { document.documentElement.setAttribute('data-uni', UNI_ORDER.indexOf(u) >= 0 ? u : 'all'); } catch (e) {} }
   // a uni email tells us the university (student.ucl.ac.uk, live.ucl.ac.uk … match too)
   var EMAIL_UNI = [[/(^|\.)ucl\.ac\.uk$/, 'ucl'], [/(^|\.)(imperial|ic)\.ac\.uk$/, 'imperial'], [/(^|\.)qmul\.ac\.uk$/, 'qmul'], [/(^|\.)lse\.ac\.uk$/, 'lse'], [/(^|\.)kcl\.ac\.uk$/, 'kcl']];
   function emailUni() {
@@ -641,7 +643,7 @@
     var st = S.setup, body = { user_id: uid(), uni: st.uni || 'ucl', updated_at: new Date().toISOString() };
     var btn = document.querySelector('[data-setup="skip"]'); if (btn) { btn.disabled = true; btn.textContent = 'Opening…'; }
     rest('study_profile', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: body }).then(function () {
-      S.profile = { uni: body.uni, course: null, course_id: null, department: null, year: null }; S.setup = null; S.today = null; lsSet('unizy:uni', body.uni);
+      S.profile = { uni: body.uni, course: null, course_id: null, department: null, year: null }; S.setup = null; S.today = null; lsSet('unizy:uni', body.uni); themeUni(body.uni);
       track('setup_skip'); $('db').classList.remove('setup'); nav('/dashboard');
     }).catch(function (e) { var er = $('db-serr'); if (er) { er.hidden = false; er.textContent = e.message; } if (btn) { btn.disabled = false; btn.textContent = 'Skip for now'; } });
   }
@@ -656,7 +658,7 @@
       .then(function () { return Promise.all(drop.map(removeMod)); })
       .then(function () { return addMods(picks); })
       .then(function () {
-        S.profile = body; var was = st.editing; S.setup = null; S.today = null; lsSet('unizy:uni', body.uni);
+        S.profile = body; var was = st.editing; S.setup = null; S.today = null; lsSet('unizy:uni', body.uni); themeUni(body.uni);
         track(was ? 'dash_course_changed' : 'dash_setup_done');
         $('db').classList.remove('setup');
         if (S.codeWelcome) { var cw = S.codeWelcome; S.codeWelcome = null; setTimeout(function () { codeWelcome(cw); }, 700); }
@@ -682,7 +684,7 @@
       if (!st.editing) st.picks = {};
       // your modules always belong to your university: switching drops the old university's modules
       else Object.keys(st.picks).forEach(function (c) { var m = st.picks[c] || {}; if (m.uni && m.uni !== u) delete st.picks[c]; });
-      lsSet('unizy:uni', u);
+      lsSet('unizy:uni', u); themeUni(u);
       renderSetup(); loadCourses(u).then(renderSetup);
     } else if (b.hasAttribute('data-course')) {
       var id = b.getAttribute('data-course');
@@ -1455,12 +1457,13 @@
   function boot() {
     var s = getSession();
     if (!s || !s.access_token) { toLogin(); return; }
+    themeUni(lsUni());
     if (window.UnizyWelcome) window.UnizyWelcome.prehide(s);
     $('db-menu').onclick = function () { $('db').classList.toggle('menu'); };
     token().then(function (t) {
       if (!t) { try { localStorage.removeItem(SKEY); } catch (e) {} toLogin(); return; }
       return Promise.all([
-        rest('study_profile?select=uni,course,course_id,department,year').then(function (r) { S.profile = (r && r[0]) || null; }).then(loadMods),
+        rest('study_profile?select=uni,course,course_id,department,year').then(function (r) { S.profile = (r && r[0]) || null; themeUni((S.profile && S.profile.uni) || lsUni()); }).then(loadMods),
         loadPlan()
       ]).then(function () {
         // older accounts that already have modules skip set-up

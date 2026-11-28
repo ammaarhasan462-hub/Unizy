@@ -6,6 +6,9 @@ body.dbx{
   --sans:var(--font);--serif:var(--font);--mono:var(--font);
   --bg:#F4F7F2;--surface:#fff;--ln:#E1E8E1;--ln2:#CFD8D1;--tx:#18231F;--mu:#56655F;--mu2:#7F8D87;
   --brand:#17302A;--soft:#E3EFE6;--link:#1B6A50;--hov:#F2F6F2;--gold:#F1DDA9;
+  /* theme colours (Unizy green and gold by default; html[data-uni] below switches them to the student's university, as on the homepage) */
+  --brand-d:#0E211C;--accent:#B8862F;--side:#E6F0E8;--side-ln:#D6E3D9;--side-ln2:#D2E0D5;--sel-ln:#CBDACF;--home-ic:#D3E6D9;--gold-h:#FFEBB9;
+  --nx1:#17302A;--nx2:#1E473A;--nx3:#2B6651;--nxq:#E9F1EC;
   /* resource colours, the same everywhere: practice green, flashcards amber, exam coral, tutor indigo, answers teal, play violet */
   --cq:#237A45;--cqt:#E1F2E6;--cf:#A86F00;--cft:#FFF0CC;--ce:#C2482A;--cet:#FDE7DF;--ct:#4350C4;--ctt:#E8EBFD;--ch:#0F7C72;--cht:#DDF2EF;--cp:#7442C8;--cpt:#EFE7FC;
   background:var(--bg);color:var(--tx);font-family:var(--font);font-size:16px;line-height:1.5;
@@ -24,7 +27,7 @@ body.dbx .btn{border-radius:8px;font-weight:600;font-size:15px;min-height:40px;p
 body.dbx .btn:hover,body.dbx .btn:active{transform:none}
 body.dbx .btn.small{min-height:34px;padding:6px 12px;font-size:14px}
 body.dbx .btn.primary,body.dbx .btn.dark{background:var(--brand);color:#fff;border:0;box-shadow:none}
-body.dbx .btn.primary:hover,body.dbx .btn.dark:hover{background:#0E211C;box-shadow:none}
+body.dbx .btn.primary:hover,body.dbx .btn.dark:hover{background:var(--brand-d);box-shadow:none}
 body.dbx .btn.line,body.dbx .btn.ghost{background:#fff;color:var(--tx);border:1px solid var(--ln2)}
 body.dbx .btn.line:hover,body.dbx .btn.ghost:hover{background:#fff;border-color:var(--brand);color:var(--brand)}
 body.dbx .btn .arr{display:none}
@@ -34,16 +37,16 @@ body.dbx .db{grid-template-columns:252px minmax(0,1fr);background:var(--bg)}
 /* set-up and "Change your course" hide the sidebar, so the page must be one column (the rule above outranks mark.css's
    .db.setup, which squeezed the whole set-up screen into the 252px sidebar column on laptops) */
 body.dbx .db.setup{grid-template-columns:minmax(0,1fr)}
-body.dbx .db-side{background:#E6F0E8;color:var(--tx);border-right:1px solid #D6E3D9;padding:16px 12px;gap:16px}
+body.dbx .db-side{background:var(--side);color:var(--tx);border-right:1px solid var(--side-ln);padding:16px 12px;gap:16px}
 body.dbx .db-bar{padding:2px 6px}
 body.dbx .db-brand{color:var(--brand)}
-body.dbx .db-brand .sx-mark{width:32px;height:32px;border-radius:9px;font-size:19px;background:var(--brand);color:var(--gold);box-shadow:inset 0 -3px 0 #B8862F}
+body.dbx .db-brand .sx-mark{width:32px;height:32px;border-radius:9px;font-size:19px;background:var(--brand);color:var(--gold);box-shadow:inset 0 -3px 0 var(--accent)}
 body.dbx .db-brand .sx-word{color:var(--brand);font-size:22px}
 body.dbx .db-sidein{flex:1 1 auto;gap:14px;min-height:0}
 body.dbx .db-nav{gap:2px}
 body.dbx .db-nav a{gap:11px;color:#24332D;font-weight:500;font-size:15px;padding:6px 8px;border-radius:10px}
 body.dbx .db-nav a svg{width:30px;height:30px;padding:6px;box-sizing:border-box;border-radius:8px;stroke-width:1.9;color:var(--brand);background:rgba(255,255,255,.65)}
-body.dbx .db-nav a[data-tab=home] svg{color:#17302A;background:#D3E6D9}
+body.dbx .db-nav a[data-tab=home] svg{color:var(--brand);background:var(--home-ic)}
 body.dbx .db-nav a[data-tab=practice] svg{color:var(--cq);background:var(--cqt)}
 body.dbx .db-nav a[data-tab=cards] svg{color:var(--cf);background:var(--cft)}
 body.dbx .db-nav a[data-tab=exam] svg{color:var(--ce);background:var(--cet)}
@@ -56,7 +59,7 @@ body.dbx .db-nav a[aria-current]{background:#fff;color:var(--brand);font-weight:
 body.dbx .db-nl{flex:1 1 auto;min-width:0}
 body.dbx .db-nbadge{flex:0 0 auto;min-width:22px;height:20px;padding:0 7px;border-radius:10px;background:#D9603B;color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 body.dbx .db-nbadge[hidden]{display:none}
-body.dbx .db-modsbox{display:flex;flex-direction:column;gap:6px;border-top:1px solid #D2E0D5;padding-top:14px;min-height:0}
+body.dbx .db-modsbox{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--side-ln2);padding-top:14px;min-height:0}
 /* a long module list (or an opened topic tree) makes the whole sidebar scroll, with Account after the list, instead of
    running underneath Account (the sidebar used to shrink to the screen height and let the list spill over) */
 @media (min-width:901px){
@@ -68,7 +71,7 @@ body.dbx .db-mods-head a{color:var(--link);font-weight:700;font-size:13.5px}
 body.dbx .db-mods-head a:hover{text-decoration:underline}
 body.dbx .db-ragf{display:block;background:none;padding:0 8px 2px;border-radius:0}
 body.dbx .db-ragsel{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--mu)}
-body.dbx .db-ragsel select{flex:1 1 auto;min-width:0;font:inherit;font-size:13.5px;color:var(--tx);background:#fff;border:1px solid #CBDACF;border-radius:8px;padding:4px 6px;height:32px;cursor:pointer}
+body.dbx .db-ragsel select{flex:1 1 auto;min-width:0;font:inherit;font-size:13.5px;color:var(--tx);background:#fff;border:1px solid var(--sel-ln);border-radius:8px;padding:4px 6px;height:32px;cursor:pointer}
 body.dbx .db-tm{border-radius:10px}
 body.dbx .db-mods a{color:var(--tx);padding:7px 8px;border-radius:9px;border-left:0}
 body.dbx .db-mods .db-trow a{box-shadow:inset 3px 0 0 var(--mc,#9AA6A1);padding-left:10px}
@@ -80,7 +83,7 @@ body.dbx .db-tm.cur{background:none}
 body.dbx .db-tx{height:30px;width:24px}
 body.dbx .db-tx span{border-color:#8E9C96}
 body.dbx .db-tx:hover{background:rgba(255,255,255,.6)}
-body.dbx .db-tt{border-left:1px solid #CBDACF;margin:2px 0 6px 16px}
+body.dbx .db-tt{border-left:1px solid var(--sel-ln);margin:2px 0 6px 16px}
 body.dbx .db-tt a{color:#2E3D37!important;font-size:14px;padding:5px 8px!important}
 body.dbx .db-tt a .n{color:var(--mu2);font-size:12.5px}
 body.dbx .db-tt a:hover{background:rgba(255,255,255,.6)!important}
@@ -92,7 +95,7 @@ body.dbx .db-uni{font-size:12.5px;color:var(--mu);padding:8px 10px 2px}
 html[data-rag=r] body.dbx .db-tt [data-rs=r]{background:#FBE3DE!important;font-weight:600}
 html[data-rag=a] body.dbx .db-tt [data-rs=a]{background:#FFEFC7!important;font-weight:600}
 html[data-rag=g] body.dbx .db-tt [data-rs=g]{background:#DCF0E2!important;font-weight:600}
-body.dbx .db-nav2{margin-top:auto;border-top:1px solid #D2E0D5;padding-top:10px}
+body.dbx .db-nav2{margin-top:auto;border-top:1px solid var(--side-ln2);padding-top:10px}
 
 /* top bar: search on the left, plan on the right */
 body.dbx .db-main{padding:0 32px 80px}
@@ -103,7 +106,7 @@ body.dbx .db-cmdk svg{color:var(--link)}
 body.dbx .db-cmdk kbd,body.dbx .db-pal kbd{font-family:var(--font);font-size:12px;color:var(--mu);background:#F3F6F2;border:1px solid var(--ln);border-radius:5px;padding:1px 6px}
 body.dbx #db-plan{flex:0 0 auto}
 body.dbx .db-chip.trial,body.dbx .db-chip.ended{display:inline-block;background:#FFF0CC;box-shadow:none;color:#6B4700;font-size:14px;font-weight:600;padding:5px 12px;margin:0;border-radius:999px}
-body.dbx .db-chip span{color:#17302A;font-weight:700}
+body.dbx .db-chip span{color:var(--brand);font-weight:700}
 body.dbx a.db-chip:hover span{text-decoration:underline}
 body.dbx .db-chip.pro{display:inline-block;background:var(--brand);color:var(--gold);font-weight:700;padding:4px 12px;border-radius:999px;box-shadow:none}
 
@@ -129,7 +132,7 @@ body.dbx .hm-head .db-chg:hover{text-decoration:underline}
 .hm-top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin:22px 0 0}
 
 /* Next up: the one coloured hero on the page */
-.hm-next{background:linear-gradient(135deg,#17302A 0%,#1E473A 55%,#2B6651 100%);border:0;color:#fff;padding:26px 28px}
+.hm-next{background:linear-gradient(135deg,var(--nx1,#17302A) 0%,var(--nx2,#1E473A) 55%,var(--nx3,#2B6651) 100%);border:0;color:#fff;padding:26px 28px}
 .hm-next:before,.hm-next:after{content:'';position:absolute;border-radius:50%;pointer-events:none}
 .hm-next:before{width:260px;height:260px;right:-80px;top:-110px;background:rgba(241,221,169,.13)}
 .hm-next:after{width:150px;height:150px;right:70px;bottom:-90px;background:rgba(255,255,255,.06)}
@@ -138,9 +141,9 @@ body.dbx .hm-head .db-chg:hover{text-decoration:underline}
 .hm-next .hm-lab span{color:rgba(255,255,255,.78)}
 body.dbx .hm-next h2{color:#fff;font-size:25px;line-height:1.25;margin:0 0 4px}
 .hm-next .hm-meta{color:rgba(255,255,255,.78)}
-.hm-next .hm-q{color:#E9F1EC}
-body.dbx .hm-next .btn.primary{background:var(--gold);color:#17302A;font-weight:700}
-body.dbx .hm-next .btn.primary:hover{background:#FFEBB9}
+.hm-next .hm-q{color:var(--nxq,#E9F1EC)}
+body.dbx .hm-next .btn.primary{background:var(--gold);color:var(--brand);font-weight:700}
+body.dbx .hm-next .btn.primary:hover{background:var(--gold-h)}
 .hm-meta{margin:0 0 12px;color:var(--mu);font-size:14.5px}
 .hm-q{margin:0 0 18px;font-size:16px;color:#2B3833;max-width:62ch}
 
@@ -243,7 +246,7 @@ body.dbx .mk-cls.fail{background:#FBE0DC;color:#A3301B}
 /* phones / narrow screens */
 @media (max-width:900px){
   body.dbx .db{grid-template-columns:1fr}
-  body.dbx .db-side{border-right:0;border-bottom:1px solid #D6E3D9;padding:10px 14px}
+  body.dbx .db-side{border-right:0;border-bottom:1px solid var(--side-ln);padding:10px 14px}
   body.dbx .db-menu{border:1px solid #C3D4C8;border-radius:9px;width:40px;height:36px;background:#fff}
   body.dbx .db-menu span{background:var(--brand)}
   body.dbx .db-sidein{padding-top:12px}
@@ -351,3 +354,17 @@ body.dbx .db-homelink{display:inline-flex;align-items:center;gap:7px;font-size:1
 body.dbx .db-homelink:hover{border-color:var(--brand);box-shadow:0 2px 8px rgba(23,48,42,.08)}
 body.dbx .db-homelink svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 @media (max-width:440px){body.dbx .db-homelink span{display:none}body.dbx .db-homelink{padding:9px 10px}}
+
+/* 28 Nov 2026: the dashboard takes the same university colours as the homepage (web/app/globals.css), so picking
+   UCL, Imperial, Queen Mary, LSE or King's looks the same before and after sign-up. dashboard.js sets html[data-uni]
+   from the student's profile (or the university picked on the homepage); no university = Unizy green and gold. */
+html[data-uni="ucl"] body.dbx{--brand:#361A54;--brand-d:#24113A;--link:#6A3BA3;--soft:#EFE6FB;--hov:#F6F2FB;--gold:#E6D2FF;--gold-h:#F1E6FF;--accent:#993BFF;
+  --bg:#F7F5FA;--side:#EFE9F7;--side-ln:#E0D5EE;--side-ln2:#DCD0EC;--sel-ln:#D3C5E6;--home-ic:#E2D4F5;--nx1:#24113A;--nx2:#361A54;--nx3:#5A2A99;--nxq:#F1EAFB}
+html[data-uni="imperial"] body.dbx{--brand:#003E74;--brand-d:#002A50;--link:#1E64A6;--soft:#E2EEF8;--hov:#F1F6FB;--gold:#D2EEFB;--gold-h:#E4F5FD;--accent:#0091D4;
+  --bg:#F4F7FA;--side:#E7EFF6;--side-ln:#D3E0EC;--side-ln2:#CFDDEA;--sel-ln:#C5D6E6;--home-ic:#D3E3F2;--nx1:#04182D;--nx2:#003E74;--nx3:#1E64A6;--nxq:#E7F1FA}
+html[data-uni="qmul"] body.dbx{--brand:#21376A;--brand-d:#152448;--link:#3A548F;--soft:#E7EBF5;--hov:#F3F4F9;--gold:#F4D6F0;--gold-h:#F9E6F6;--accent:#A0369A;
+  --bg:#F5F5F9;--side:#ECEDF5;--side-ln:#DCDEEB;--side-ln2:#D8DAE9;--sel-ln:#CDD1E3;--home-ic:#DADFEF;--nx1:#0E1834;--nx2:#21376A;--nx3:#7B0E72;--nxq:#EEEFF7}
+html[data-uni="lse"] body.dbx{--brand:#1C1C1C;--brand-d:#000;--link:#A3161B;--soft:#F6E6E7;--hov:#F8F5F5;--gold:#FAD9DA;--gold-h:#FDE8E9;--accent:#C8102E;
+  --bg:#F7F6F6;--side:#F1EEEE;--side-ln:#E4DDDD;--side-ln2:#E0D8D8;--sel-ln:#D8CDCD;--home-ic:#EDDADB;--nx1:#141414;--nx2:#262626;--nx3:#8E1A1F;--nxq:#F3EEEE}
+html[data-uni="kcl"] body.dbx{--brand:#1E2A3D;--brand-d:#121925;--link:#B81C15;--soft:#F7E5E3;--hov:#F7F6F4;--gold:#FADAD7;--gold-h:#FDE9E7;--accent:#E2231A;
+  --bg:#F6F5F3;--side:#EFEDEA;--side-ln:#E1DDD8;--side-ln2:#DDD8D2;--sel-ln:#D3CDC6;--home-ic:#E6E1DB;--nx1:#121925;--nx2:#1E2A3D;--nx3:#B81C15;--nxq:#F1EFEC}

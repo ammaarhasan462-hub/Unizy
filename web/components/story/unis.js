@@ -107,7 +107,7 @@ export function uniCopy(id) {
       numsH: 'Five universities. <span class="uz-serif">Start with the big modules.</span>',
       nums: [[mods, 'modules to search at UCL, Imperial, Queen Mary, LSE and King’s'], [sum('departments'), 'departments, schools and units'], [sum('rubrics'), 'sets of marking criteria across 5 universities'], [5, 'London universities, one dashboard']],
       backH: 'Your<br>modules.', back: [['Modules to search', n(mods)], ['Universities', '5'], ['Criteria sets', n(sum('rubrics'))]],
-      mods: ALL_MODS, mq: ['Marked against your uni’s grade bands', 'First answer marked free, no sign-up', 'Free 3-day trial', 'UCL · Imperial · Queen Mary · LSE · King’s', 'Full packs for 20 big first-year modules'],
+      mods: ALL_MODS, mq: ['Marked against your uni’s grade bands', 'First answer marked free, no sign-up', 'Free 3-day trial', 'UCL · Imperial · Queen Mary · LSE · King’s', 'Full practice packs for the biggest modules'],
       pat: ['#F1DDA9', '#17302A'],
     };
   }

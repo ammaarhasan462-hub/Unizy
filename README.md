@@ -44,6 +44,14 @@ The home page is a Next.js app in `web/` (Tailwind CSS, React Three Fiber, GSAP 
 Pushing changes under `web/` runs `.github/workflows/build-landing.yml`, which builds it and commits `site/index.html` and `site/_next/`
 back to the same branch for Cloudflare Pages. The last build log is in `.ci/landing-build.txt`.
 
+**Shorter homepage (28 Nov 2026).** Sections now: try-it hero, How it works, the gap (why the mark scheme matters + features), numbers strip, reviews, pricing + society code, FAQ, closing call to action.
+- Removed: the pinned 3D booklet hero (it repeated the headline straight after the try-it hero), the "Unlock the First" zoom section and the Trust cards (their points are in the FAQ, plus a new "Who can see my answers?").
+- How it works and the gap section are plain sections at every width (`.sp-static`, `.gap-static` at the end of `story/story.css`): all three steps visible, with the question and its marked result beside them. story.js only animates the closing headline, its stickers and the doodle pattern now.
+- One module figure: the hero says "N modules with full practice packs" (`PACKS_DONE` in `tryhero.js`, replaced by `rpc/public_pack_count` once that function exists: `supabase/sql/public_pack_count.sql`). No "20 big first-year modules" anywhere.
+- The university tabs tuck away on scroll at every width (they covered the question card on laptops); the scrolled nav is opaque; the hero has more top padding so the tabs don't overlap the card.
+- Reviews: with fewer than three reviews, the free space holds a "Used Unizy? Leave a review" card.
+- Dashboard colours follow the student's university like the homepage does (`html[data-uni]` set by `themeUni()` in dashboard.js from the profile, else the homepage choice; colour variables at the top and bottom of `dash.css`). No university = Unizy green and gold.
+
 ## Dashboard workspace (Nov 2026)
 - **Top bar** (`dashboard.js`): command palette (Ctrl/⌘ K or `/`) over your modules, their topics, pages and the catalogue; `CODE W3` / `CODE T3` jumps to topic 3. Flashcards-due badge, plan chip, and a global R/A/G filter (Weak / Medium / Mastered) that highlights matching topics in the sidebar and every Module Map (`html[data-rag]` + `[data-rs]`). A topic's status comes from `UnizyStudy.ragStatus`: practice mastery once started (<40 weak, <70 medium), else the student's own rating.
 - **Sidebar**: University → Module → Topic tree with R/A/G dots and mastery %; Revision mode switch (Flashcards `/dashboard/cards`, Topic arena `/dashboard/practice`, Exam simulator `/dashboard/exam`). Module links open in the current mode.

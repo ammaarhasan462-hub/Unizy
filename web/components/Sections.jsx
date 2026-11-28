@@ -62,7 +62,7 @@ export function Reviews() {
               </SpotCard>
             </Reveal>
           ) : (
-            list.map((r, i) => {
+            [...list.map((r, i) => {
               const n = Math.max(0, Math.min(5, +r.rating || 0));
               return (
                 <Reveal key={i} delay={0.08 * i}>
@@ -77,7 +77,16 @@ export function Reviews() {
                   </SpotCard>
                 </Reveal>
               );
-            })
+            }),
+            list.length % 3 !== 0 && (
+              <Reveal key="add" delay={0.08 * list.length} className={list.length % 3 === 1 ? 'md:col-span-2' : ''}>
+                <div className="flex h-full flex-col justify-center rounded-[28px] border border-dashed border-ink/20 p-7">
+                  <h3 className="font-display text-[20px] font-semibold">Used Unizy?</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-mute">Tell other students how the marking went. We only show reviews from real, signed-in students.</p>
+                  <a href="/reviews" className="btn btn-ghost mt-5 self-start px-5 py-2.5 text-[14.5px]">Leave a review</a>
+                </div>
+              </Reveal>
+            )]
           )}
         </div>
       </div>
@@ -229,8 +238,9 @@ export function CodeBox() {
 const QA = [
   ['Is this cheating?', 'No. Unizy is for exam practice and revision. It refuses to mark coursework you’re going to submit, and it never writes work for you to hand in.'],
   ['Does it have my exact past papers?', 'We don’t host university exam papers. Paste a question from your own past paper and we’ll mark your answer to it, or use one of our exam-style questions written from the module’s official description.'],
+  ['Who can see my answers?', 'Only you. Your answers and marks are private to your account, and you can delete them at any time.'],
   ['How accurate is the marking?', 'It’s a practice estimate, so you always see a mark range rather than a single number. It marks against your university’s published grade bands and, where your department publishes them, its own criteria. On every result you can tell us the real mark you got for a similar answer, and we use those to check the marker stays accurate.'],
-  ['Which universities and modules?', 'UCL, Imperial, Queen Mary, LSE and King’s. You can search over 11,000 modules from each university’s own published catalogue, programme specifications or module directory. 20 big UCL first-year modules have full packs, checked twice. Any other module gets a starter set of practice questions the first time someone opens it, saved for everyone.'],
+  ['Which universities and modules?', 'UCL, Imperial, Queen Mary, LSE and King’s. You can search over 11,000 modules from each university’s own published catalogue, programme specifications or module directory. Hundreds of the biggest modules have full practice packs, with more added every week. Any other module gets a starter set of practice questions the first time someone opens it, saved for everyone.'],
   ['Is Unizy part of my university?', 'No. Unizy is an independent revision tool built by a London student. It isn’t affiliated with or endorsed by UCL, Imperial, Queen Mary, LSE, King’s or any other university.'],
 ];
 
@@ -318,7 +328,7 @@ export function Footer() {
           </nav>
         </div>
         <p className="mt-8 max-w-[900px] text-[12.5px] leading-relaxed text-dim">
-          Unizy is an independent revision tool for university students. It is not affiliated with or endorsed by UCL, Imperial College London, Queen Mary University of London, LSE or any other university. Marks are practice estimates, not official marks. Practice questions are written for revision and are not taken from any university’s exam papers. The dashboard shown above is an illustration. © 2026 Unizy
+          Unizy is an independent revision tool for university students. It is not affiliated with or endorsed by UCL, Imperial College London, Queen Mary University of London, LSE, King’s College London or any other university. Marks are practice estimates, not official marks. Practice questions are written for revision and are not taken from any university’s exam papers. The examples shown above are illustrations. © 2026 Unizy
         </p>
       </div>
     </footer>
