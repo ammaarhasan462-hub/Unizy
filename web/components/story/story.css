@@ -712,9 +712,13 @@ html.lite .uz-mq > div, html.lite .uz-stk.spin, html.lite .cv-seal svg { animati
   .uz-final { padding: 72px 0 64px; }
 }
 /* the simple version keeps the marked example too: it's the clearest picture of what Unizy does */
+html.lite .sp-static .sp-stage { display: grid; }
 html.lite .sp-static .sp-right { display: flex; }
 html.lite .sp-static .sp-left { padding: 13vh 4vw 12vh 5vw; }
-@media (max-width: 900px) { html.lite .sp-static .sp-left { padding: 56px 22px 36px; } }
+@media (max-width: 900px) {
+  html.lite .sp-static .sp-stage { display: block; }
+  html.lite .sp-static .sp-left { padding: 56px 22px 36px; }
+}
 @media (max-width: 760px) {
   .gap-static .gap-banner { line-height: 1; }
   .uz-final .fn-float { display: none; } /* they covered the closing headline on phones */
