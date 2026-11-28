@@ -682,6 +682,7 @@ html.lite .uz-mq > div, html.lite .uz-stk.spin, html.lite .cv-seal svg { animati
 .sp-static .sp-card { position: relative; transform: rotate(-1.5deg); will-change: auto; }
 .sp-static .sp-card + .sp-card { transform: rotate(1.2deg); margin-left: 8%; }
 .sp-static .sp-type { min-height: 0; font-size: 18px; }
+.sp-static .sp-card .t > span:last-child { white-space: nowrap; flex: none; }
 
 .gap-static { padding: 14vh 0 13vh; }
 .gap-static .gap-top { min-height: 0; padding-top: 0; }
