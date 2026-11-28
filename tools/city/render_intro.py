@@ -1,7 +1,7 @@
 """Render intro frames from the built site/ with headless Chrome (swiftshader).
 Usage: [UNI=imperial] [SHOTS=dir] [PROGS=1] python3 tools/city/render_intro.py desktop|mobile 0.25,0.36,0.56  -> /tmp/shots/in-*.png
 Also prints the lag numbers for each frame (compare before and after; software rendering is slow, so only the change counts):
-  intro starts (s: the clouds, right after the pick), engine up (s: the city built and shown), shader programs, city vertices (a far LOD copy that shares its near mesh's vertices counts once), and per frame: ms between frames, draw calls and triangles per frame."""
+  intro starts (s: the clouds, right after the pick), engine up (s: the city built and shown), shader programs, city vertices (a far LOD copy that shares its near mesh's vertices counts once), and per frame: ms between frames, draw calls and triangles per frame, and GPU ms per frame where the GPU has a timer query (not under swiftshader)."""
 import http.server, socketserver, threading, sys, time, os
 from playwright.sync_api import sync_playwright
 SITE=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
@@ -51,6 +51,19 @@ with sync_playwright() as p:
         if (n < 6) requestAnimationFrame(f); else { const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b);
           res([d[Math.floor(d.length / 2)], calls / (n - 1), tris / (n - 1)]); } };
       window.__lag.calls = 0; window.__lag.tris = 0; requestAnimationFrame(f); })"""
+    # GPU time per frame, where the browser has a real GPU and exposes EXT_disjoint_timer_query_webgl2 (swiftshader
+    # does not: then nothing is printed). A query spans one whole frame, from one rAF to the next; the median of 8.
+    GPU = """() => new Promise((res) => { const gl = window.__smgIntro.debug.renderer.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+      if (!ext) return res(null);
+      const qs = [], out = []; let n = 0, cur = null;
+      const poll = () => { for (let i = qs.length - 1; i >= 0; i--) { const q = qs[i]; if (gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) {
+          if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) out.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); qs.splice(i, 1); } } };
+      const f = () => { if (cur) { gl.endQuery(ext.TIME_ELAPSED_EXT); qs.push(cur); cur = null; } poll();
+        if (n++ < 8) { cur = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, cur); requestAnimationFrame(f); }
+        else { const t0 = performance.now(); const w = () => { poll(); if (qs.length && performance.now() - t0 < 3000) return requestAnimationFrame(w);
+          out.sort((a, b) => a - b); res(out.length ? out[Math.floor(out.length / 2)] : null); }; w(); } };
+      requestAnimationFrame(f); })"""
+    print("gpu timer %s" % ("yes" if pg.evaluate("!!window.__smgIntro.debug.renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2')") else "n/a (no EXT_disjoint_timer_query_webgl2: software rendering)"))
     pg.wait_for_timeout(3000)
     for v in ps:
         if v.startswith("f"):
@@ -61,7 +74,8 @@ with sync_playwright() as p:
         pg.evaluate(f"window.__smgIntro.jump({fv})"); pg.wait_for_timeout(int(__import__("os").environ.get("WAITMS","2600")))
         pg.screenshot(path=S+name+f"-{int(fv*1000):04d}.png")
         ms, calls, tris = pg.evaluate(LAG)
-        print("lag at %s: %.0f ms a frame, %d draw calls, %.2fM triangles" % (v, ms, calls, tris / 1e6), flush=True)
+        gpu = pg.evaluate(GPU)
+        print("lag at %s: %.0f ms a frame, %d draw calls, %.4fM triangles%s" % (v, ms, calls, tris / 1e6, "" if gpu is None else ", gpu %.2f ms" % gpu), flush=True)
     # optional close-ups from fixed cameras (CAMS="x,y,z,lx,ly,lz;..." in the intro's metres, lit as at CAMP, default 0.47)
     for i, cam in enumerate([c for c in os.environ.get("CAMS", "").split(";") if c.strip()]):
         x, y, z, lx, ly, lz = [float(v) for v in cam.split(",")]

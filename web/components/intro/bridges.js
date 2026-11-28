@@ -78,6 +78,11 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     for (let i = 0; i < 4; i++) LC.push(col.r, col.g, col.b);
   };
   const UP = [0, 1, 0], DOWN = [0, -1, 0];
+  // an upright post as two crossed quads at (x, z), w0 wide (half) at ya tapering to w1 at yb
+  const xq = (x, z, w0, w1, ya, yb, col) => {
+    quad([x - w0, ya, z], [x + w0, ya, z], [x + w1, yb, z], [x - w1, yb, z], col, [0, 0, 1]);
+    quad([x, ya, z - w0], [x, ya, z + w0], [x, yb, z + w1], [x, yb, z - w1], col, [1, 0, 0]);
+  };
   const asphalt = new THREE.Color('#3d3f42'), footway = new THREE.Color('#a6a194'), granite = new THREE.Color('#8f8a80'), dark = new THREE.Color('#2a2b2c');
   const ballast = new THREE.Color('#4b4640'), post = new THREE.Color('#202224');
 
@@ -293,12 +298,32 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       }
     }
 
-    // lamp standards along both parapets (road bridges), their lanterns lit at dawn
+    // lamp standards along both parapets (road bridges), their lanterns lit at dawn. Westminster's (its green paint)
+    // are the triple-lantern standards: a pedestal, a column, and two lanterns on scrolled arms beside the top one.
     if (!rail) {
       const step = style === 1 ? 16 : 22, hgt = foot ? 3.2 : 5.2;
+      const triple = style === 1 && paintH === '#3e6a56', ped = tmp.copy(paint).multiplyScalar(0.55).clone();
+      const close = !far && Math.hypot(cx, cz) < (mobile ? 900 : 1500);
       for (let s = 6; s < L - 4; s += step) for (const sd of [-1, 1]) {
-        const v = sd * (hv - 0.25), y0 = yd(s) + par;
-        if (!far) quad(at(s - 0.08, v, y0), at(s + 0.08, v, y0), at(s + 0.08, v, y0 + hgt), at(s - 0.08, v, y0 + hgt), post, sd > 0 ? across : back);
+        const v = sd * (hv - 0.25), y0 = yd(s) + par, face = sd > 0 ? across : back;
+        if (triple) {
+          if (!far) {
+            quad(at(s - 0.08, v, y0), at(s + 0.08, v, y0), at(s + 0.08, v, y0 + hgt), at(s - 0.08, v, y0 + hgt), post, face);
+            if (close) {
+              // the pedestal, broad at the parapet and tapering into the column, and the crossed arms
+              quad(at(s - 0.32, v, y0), at(s + 0.32, v, y0), at(s + 0.12, v, y0 + 1.3), at(s - 0.12, v, y0 + 1.3), ped, face);
+              quad(at(s, v - 0.32, y0), at(s, v + 0.32, y0), at(s, v + 0.12, y0 + 1.3), at(s, v - 0.12, y0 + 1.3), ped, [ca, 0, sa]);
+              quad(at(s - 0.75, v, y0 + hgt - 0.55), at(s + 0.75, v, y0 + hgt - 0.55), at(s + 0.75, v, y0 + hgt - 0.42), at(s - 0.75, v, y0 + hgt - 0.42), post, face);
+              quad(at(s - 0.75, v, y0 + hgt - 0.42), at(s - 0.62, v, y0 + hgt - 0.42), at(s - 0.08, v, y0 + hgt - 0.05), at(s - 0.18, v, y0 + hgt - 0.05), post, face);
+              quad(at(s + 0.62, v, y0 + hgt - 0.42), at(s + 0.75, v, y0 + hgt - 0.42), at(s + 0.18, v, y0 + hgt - 0.05), at(s + 0.08, v, y0 + hgt - 0.05), post, face);
+            }
+          }
+          for (const o of [-0.72, 0.72]) { const q = at(s + o, v, y0 + hgt - 0.2); lampQuad(q[0], q[1], q[2], 0.24); }
+          const p = at(s, v, y0 + hgt + 0.3);
+          lampQuad(p[0], p[1], p[2], 0.28);
+          continue;
+        }
+        if (!far) quad(at(s - 0.08, v, y0), at(s + 0.08, v, y0), at(s + 0.08, v, y0 + hgt), at(s - 0.08, v, y0 + hgt), post, face);
         const p = at(s, v, y0 + hgt + 0.25);
         lampQuad(p[0], p[1], p[2], 0.32);
       }
@@ -429,12 +454,18 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       }
     }));
     // the standards (dark iron, a lantern on each), and the festoons of bulbs strung between neighbours
-    const hp = 3.6, fb = mobile ? 3.6 : 2.0;
+    // near the campus they are the Embankment's dolphin lamps: the coiled dolphins round a broad base, a fluted
+    // column with a collar under the globe, and a crown on top
+    const hp = 3.6, fb = mobile ? 3.6 : 2.0, DOLPH = mobile ? 800 : 1400;
     lamps.forEach((l, i) => {
       if (!l) return;
       const [x, z] = l;
-      quad([x - 0.09, TOP, z], [x + 0.09, TOP, z], [x + 0.09, TOP + hp, z], [x - 0.09, TOP + hp, z], lampPost, [0, 0, 1]);
-      quad([x, TOP, z - 0.09], [x, TOP, z + 0.09], [x, TOP + hp, z + 0.09], [x, TOP + hp, z - 0.09], lampPost, [1, 0, 0]);
+      xq(x, z, 0.09, 0.09, TOP, TOP + hp, lampPost);
+      if (Math.hypot(x, z) < DOLPH) {
+        xq(x, z, 0.36, 0.13, TOP, TOP + 1.15, lampPost);
+        xq(x, z, 0.2, 0.2, TOP + hp - 0.18, TOP + hp - 0.04, lampPost);
+        xq(x, z, 0.05, 0.16, TOP + hp + 0.62, TOP + hp + 0.8, lampPost);
+      }
       lampQuad(x, TOP + hp + 0.3, z, 0.3);
       const m = lamps[i + 1];
       if (!m || m[2] !== l[2] || m[3] - l[3] > 27) return;
@@ -482,6 +513,8 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     const pontSide = new THREE.Color('#2e3032'), pontDeck = new THREE.Color('#77746c'), browC = new THREE.Color('#5e5c57'), railC = new THREE.Color('#1d1f21');
     const hutC = new THREE.Color('#d8d5cb'), hutRoof = new THREE.Color('#3b4146'), pile = new THREE.Color('#2b2621'), jettyDeck = new THREE.Color('#6a6155');
     const PONT = water + 1.0, HUT = new THREE.Color(1.05, 0.86, 0.6);
+    // the close-up detail (the brows' lattice sides, name boards, canopies, fenders and bollards) near the campus only
+    const DETAIL = mobile ? 700 : 1300, fendC = new THREE.Color('#1e1a16'), bollC = new THREE.Color('#141516'), canC = new THREE.Color('#2c3338');
     const bbs = banks.map((rings) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; rings[0].forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0, x1, z0, z1]; });
     const pipR = (x, z, r) => { let ins = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ins = !ins; } return ins; };
     const wet = (x, z) => banks.some((rings, k) => { const b = bbs[k]; return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && pipR(x, z, rings[0]) && !rings.slice(1).some((h) => pipR(x, z, h)); });
@@ -544,7 +577,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       const u = [Math.cos(a), Math.sin(a)], vv = [-u[1], u[0]];
       const at = (s, v) => [cx + u[0] * s + vv[0] * v, cz + u[1] * s + vv[1] * v];
       const toB = [bx - cx, bz - cz], land = Math.sign(toB[0] * vv[0] + toB[1] * vv[1]) || 1;
-      const floating = !!(fl & 2), passenger = !!(fl & 8), close = d < NEAR;
+      const floating = !!(fl & 2), passenger = !!(fl & 8), close = d < NEAR, detail = d < DETAIL;
       // the outline is anticlockwise in (x, z) (bake_city.py): an edge's outward side is its right
       let ar = 0;
       ring.forEach(([x0, z0], i) => { const [x1, z1] = ring[(i + 1) % ring.length]; ar += x0 * z1 - x1 * z0; });
@@ -573,6 +606,18 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
           quad([x - 0.25, water - 0.3, z], [x + 0.25, water - 0.3, z], [x + 0.25, y0, z], [x - 0.25, y0, z], pile, [0, 0, 1]);
           quad([x, water - 0.3, z - 0.25], [x, water - 0.3, z + 0.25], [x, y0, z + 0.25], [x, y0, z - 0.25], pile, [1, 0, 0]);
         }
+        // close up, a floating pontoon's open-water sides carry timber fenders down to the water and black mooring
+        // bollards along the deck's edge
+        if (floating && detail && w4 && el >= 4) {
+          for (let s = 1.2; s < el - 0.6; s += 3.2) {
+            const x = xa + ue[0] * s + out[0] * 0.1, z = za + ue[1] * s + out[1] * 0.1;
+            quad([x - ue[0] * 0.13, water - 0.15, z - ue[1] * 0.13], [x + ue[0] * 0.13, water - 0.15, z + ue[1] * 0.13], [x + ue[0] * 0.13, y1 + 0.1, z + ue[1] * 0.13], [x - ue[0] * 0.13, y1 + 0.1, z - ue[1] * 0.13], fendC, [out[0], 0, out[1]]);
+          }
+          if (el >= 8) for (let s = 3; s < el - 2; s += 10) {
+            const x = xa + ue[0] * s - out[0] * 0.55, z = za + ue[1] * s - out[1] * 0.55;
+            prism([x, z], ue, [[-0.17, -0.17], [0.17, -0.17], [0.17, 0.17], [-0.17, 0.17]], y1, y1 + 0.5, bollC);
+          }
+        }
         if (el >= 10 && w4) edges.push({ a: [xa, za], u: ue, out, el, far: Math.hypot(mx - bx, mz - bz) });
       });
       if (floating) {
@@ -585,9 +630,32 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
           const e = [-n[1] * hw, n[0] * hw], ya = PONT + 0.05, yb = TOP - 0.05;
           quad([p0[0] - e[0], ya, p0[1] - e[1]], [p0[0] + e[0], ya, p0[1] + e[1]], [p1[0] + e[0], yb, p1[1] + e[1]], [p1[0] - e[0], yb, p1[1] - e[1]], browC, UP);
           if (close) [-1, 1].forEach((sd) => {
-            const a0 = [p0[0] + e[0] * sd, p0[1] + e[1] * sd], a1 = [p1[0] + e[0] * sd, p1[1] + e[1] * sd];
-            quad([a0[0], ya, a0[1]], [a1[0], yb, a1[1]], [a1[0], yb + 1.1, a1[1]], [a0[0], ya + 1.1, a0[1]], railC, [e[0] * sd, 0, e[1] * sd]);
+            const a0 = [p0[0] + e[0] * sd, p0[1] + e[1] * sd], a1 = [p1[0] + e[0] * sd, p1[1] + e[1] * sd], out = [e[0] * sd, 0, e[1] * sd];
+            const pt = (t, h) => [a0[0] + (a1[0] - a0[0]) * t, ya + (yb - ya) * t + h, a0[1] + (a1[1] - a0[1]) * t];
+            if (!detail) { quad(pt(0, 0), pt(1, 0), pt(1, 1.1), pt(0, 1.1), railC, out); return; }
+            // close up the brow's sides are a lattice girder: top and bottom chords and diagonals between them
+            const H = 1.35, nd = Math.max(2, Math.round(bd / 1.7));
+            quad(pt(0, -0.05), pt(1, -0.05), pt(1, 0.17), pt(0, 0.17), railC, out);
+            quad(pt(0, H - 0.14), pt(1, H - 0.14), pt(1, H), pt(0, H), railC, out);
+            const dw = 0.07 / bd;
+            for (let k = 0; k < nd; k++) {
+              const t0 = k / nd, t1 = (k + 1) / nd, [ta, tb] = k % 2 ? [t1, t0] : [t0, t1];
+              quad(pt(ta - dw, 0.17), pt(ta + dw, 0.17), pt(tb + dw, H - 0.14), pt(tb - dw, H - 0.14), railC, out);
+            }
           });
+          // a passenger pier's name board at the head of its brow on the Embankment: navy, a pale band, on two posts
+          if (passenger && detail) {
+            const q0 = [bx + n[0] * 2.2, bz + n[1] * 2.2], hb = 1.25, t = [-n[1], n[0]], yb0 = TOP;
+            const navy = new THREE.Color('#1c2a4e'), band = new THREE.Color('#d9d6cc');
+            const Q = (s, y) => [q0[0] + t[0] * s, y, q0[1] + t[1] * s];
+            for (const s of [-hb + 0.15, hb - 0.15]) { const p = Q(s, 0); xq(p[0], p[2], 0.06, 0.06, yb0, yb0 + 2.4, railC); }
+            quad(Q(-hb, yb0 + 2.4), Q(hb, yb0 + 2.4), Q(hb, yb0 + 3.3), Q(-hb, yb0 + 3.3), navy, [n[0], 0, n[1]]);
+            // the band on both faces, just proud of the board
+            for (const sg of [-1, 1]) {
+              const R = (s, y) => { const p = Q(s, y); return [p[0] + n[0] * 0.03 * sg, y, p[2] + n[1] * 0.03 * sg]; };
+              quad(R(-hb + 0.12, yb0 + 2.95), R(hb - 0.12, yb0 + 2.95), R(hb - 0.12, yb0 + 3.12), R(-hb + 0.12, yb0 + 3.12), band, [n[0] * sg, 0, n[1] * sg]);
+            }
+          }
         }
         // the waiting room on a passenger pier (a rectangular pontoon): pale panels under a dark roof, lit windows
         if (passenger && close && fill > 0.6 && L >= 18 && W >= 4) {
@@ -601,6 +669,14 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
             lampStrip([xa + (xb - xa) * 0.06 + kx, ya + 0.9, za + (zb - za) * 0.06 + kz], [xa + (xb - xa) * 0.94 + kx, ya + 0.9, za + (zb - za) * 0.94 + kz], 1.3, HUT);
           }
           [-1, 1].forEach((sd) => { const [x, z] = at(sd * (L / 2 - 1.5), -land * (W / 2 - 0.6)); lampQuad(x, PONT + 3.2, z, 0.22); });
+          // close up, a canopy from the waiting room out over the boarding side, on slim posts at the edge
+          if (detail) {
+            const va = sv - land * hw2, vb = -land * (W / 2 - 0.3);
+            if (Math.abs(va - vb) > 1) {
+              prism([cx, cz], u, [[-hl, va], [hl, va], [hl, vb], [-hl, vb]], ya + 2.5, ya + 2.64, canC);
+              for (let s = -hl + 0.6; s <= hl - 0.5; s += 5) { const [x, z] = at(s, vb + land * 0.2); xq(x, z, 0.06, 0.06, ya, ya + 2.5, canC); }
+            }
+          }
         }
       }
       if (fl & 16 || !edges.length) return;
