@@ -200,12 +200,13 @@ HOME = f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta n
 # (search + plan), and the topic highlight filter moved under My modules. Styles: site/assets/dash.css.
 DASH_HEAD_EXTRA = ('<link rel="stylesheet" href="/assets/play.css?v=3">'
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400..700;1,400..600&display=swap">'
-    '<link rel="stylesheet" href="/assets/dash.css?v=7">'
+    '<link rel="stylesheet" href="/assets/dash.css?v=8">'
     '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icons/icon-180.png">'
     '<meta name="apple-mobile-web-app-title" content="Unizy"><meta name="mobile-web-app-capable" content="yes">')
 DASH_NAV = [
     ("home", "Home", "/dashboard", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"),
     ("practice", "Practice &amp; marking", "/dashboard/practice", "M4 20h4L19 9l-4-4L4 16zM14 6l4 4"),
+    ("anatomy", "Anatomy", "/dashboard/anatomy", "M12 3a7 7 0 0 0-7 7c0 2.5 1.2 4.2 2.6 5.2V18h8.8v-2.8C17.8 14.2 19 12.5 19 10a7 7 0 0 0-7-7zM9.2 10.5h.01M14.8 10.5h.01M10.5 18v3M13.5 18v3"),
     ("cards", "Flashcards", "/dashboard/cards", "M4 7h12v12H4zM8 3h12v12"),
     ("exam", "Exam simulator", "/dashboard/exam", "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l3 2M9 2h6"),
     ("tutor", "Tutor", "/dashboard/tutor", "M4 5h16v11H8l-4 4z"),
@@ -213,7 +214,8 @@ DASH_NAV = [
     ("play", "Play", "/dashboard/play", "M17 8h1a4 4 0 0 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM6 2v3M10 2v3M14 2v3")]
 def _navlink(i, l, p, d):
     badge = '<span class="db-nbadge" id="db-navdue" hidden></span>' if i == "cards" else ""
-    return f'<a href="{p}" data-tab="{i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg><span class="db-nl">{l}</span>{badge}</a>'
+    hid = " hidden" if i == "anatomy" else ""  # medicine students only: dashboard.js shows it
+    return f'<a href="{p}" data-tab="{i}"{hid}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg><span class="db-nl">{l}</span>{badge}</a>'
 
 DASH_PAGE = head(f"Dashboard · {BRAND}", "Your Unizy dashboard.", "/dashboard", DASH_HEAD_EXTRA).replace('<body class="sx">', '<body class="sx dbx">') + f"""
 <div id="root"><div class="db setup" id="db">
@@ -241,11 +243,12 @@ DASH_PAGE = head(f"Dashboard · {BRAND}", "Your Unizy dashboard.", "/dashboard",
 <section class="db-tab" data-tab="cards" id="db-cards" hidden></section>
 <section class="db-tab" data-tab="exam" id="db-exam" hidden></section>
 <section class="db-tab" data-tab="play" hidden><div id="uz-play" class="uz-play"></div></section>
+<section class="db-tab" data-tab="anatomy" id="db-anatomy" hidden></section>
 <section class="db-tab" data-tab="history" id="db-history" hidden></section>
 <section class="db-tab" data-tab="account" id="db-account" hidden></section>
 </main>
 </div></div>
-""" + f'<script>window.UNIZY_CONFIG={CONFIG};window.SITE_BRAND={json.dumps({"name": BRAND})};</script><script src="/assets/welcome.js"></script><script src="/assets/attach.js?v=3"></script><script src="/assets/study.js?v=3"></script><script src="/assets/tour.js?v=3"></script><script src="/assets/dashboard.js?v=30"></script><script src="/assets/mark.js?v=28"></script><script src="/assets/play.js?v=10"></script></body></html>\n'
+""" + f'<script>window.UNIZY_CONFIG={CONFIG};window.SITE_BRAND={json.dumps({"name": BRAND})};</script><script src="/assets/welcome.js"></script><script src="/assets/attach.js?v=3"></script><script src="/assets/study.js?v=3"></script><script src="/assets/tour.js?v=3"></script><script src="/assets/dashboard.js?v=31"></script><script src="/assets/mark.js?v=28"></script><script src="/assets/play.js?v=10"></script></body></html>\n'
 
 if __name__ == "__main__":
     import sys
