@@ -165,9 +165,47 @@ function parseJson(text: string): any {
   const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
   try { return JSON.parse(t); } catch { /* try to find the outermost object/array */ }
   const a = t.indexOf("{"), b = t.lastIndexOf("}"), c = t.indexOf("["), d = t.lastIndexOf("]");
-  if (c >= 0 && d > c && (a < 0 || c < a)) { try { return JSON.parse(t.slice(c, d + 1)); } catch { /* ignore */ } }
+  const arrFirst = c >= 0 && (a < 0 || c < a);
+  if (arrFirst && d > c) { try { return JSON.parse(t.slice(c, d + 1)); } catch { /* ignore */ } }
   if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch { /* ignore */ } }
+  // Still not valid: repair the usual model slips (see repairJson) and try once more.
+  const start = arrFirst ? c : a;
+  if (start >= 0) { try { return JSON.parse(repairJson(t, start)); } catch { /* ignore */ } }
   return null;
+}
+
+// Model JSON is occasionally invalid even when complete: an unescaped " inside a string (usually in a sentence quoted
+// from the student's answer), a raw line break or tab inside a string, a trailing comma, or a note after the object.
+// Walk the text once from `start`, fix those, and stop at the brace/bracket that closes the first value.
+// A " inside a string only counts as closing it if what follows could follow a string in JSON.
+function repairJson(src: string, start: number): string {
+  let out = "", inStr = false, depth = 0;
+  const skip = (j: number) => { while (j < src.length && /\s/.test(src[j])) j++; return j; };
+  for (let i = start; i < src.length; i++) {
+    const ch = src[i];
+    if (inStr) {
+      if (ch === "\\") { out += ch + (src[i + 1] ?? ""); i++; continue; }
+      if (ch === '"') {
+        const j = skip(i + 1), nx = src[j];
+        let closes = nx === undefined || nx === "}" || nx === "]" || nx === ":";
+        if (nx === ",") { const k = skip(j + 1), after = src[k]; closes = after === undefined || /["{\[\]}\-0-9tfn]/.test(after); }
+        if (closes) { inStr = false; out += ch; } else out += '\\"';
+        continue;
+      }
+      if (ch === "\n") { out += "\\n"; continue; }
+      if (ch === "\r") { out += "\\r"; continue; }
+      if (ch === "\t") { out += "\\t"; continue; }
+      const cc = ch.charCodeAt(0);
+      out += cc < 0x20 ? "\\u" + cc.toString(16).padStart(4, "0") : ch;
+      continue;
+    }
+    if (ch === '"') { inStr = true; out += ch; continue; }
+    if (ch === ",") { const j = skip(i + 1); if (src[j] === "}" || src[j] === "]") continue; }
+    if (ch === "{" || ch === "[") depth++;
+    if (ch === "}" || ch === "]") { depth--; out += ch; if (depth <= 0) break; continue; }
+    out += ch;
+  }
+  return out;
 }
 
 // A Module Map cut off by the length limit: keep every complete topic.
@@ -813,7 +851,8 @@ Return one JSON object:
   // Speed: full-effort thinking made marking take 35-60 seconds. Medium effort keeps the calibration and is about twice as
   // fast; short answers (under 250 words, e.g. 5-minute questions and short structured answers) need even less.
   const effort = !hasAtt && answer.split(/\s+/).length < 250 ? "low" : "medium";
-  const res = await callClaude(apiKey, systemFor(U), hasAtt ? [...att.blocks, { type: "text", text: prompt }] : prompt, hasAtt ? 20000 : 16000, { effort });
+  const ask = () => callClaude(apiKey, systemFor(U), hasAtt ? [...att.blocks, { type: "text", text: prompt }] : prompt, hasAtt ? 20000 : 16000, { effort });
+  let res = await ask();
   if (!res.ok) {
     console.error("mark upstream", code, res.status, res.text.slice(0, 300));
     await refund();
@@ -823,8 +862,20 @@ Return one JSON object:
     return { resp: json(502, { code: "upstream_error", message: "The marker had a problem. Try again." }) };
   }
   EdgeRuntime.waitUntil(recordSpend(service, SONNET, res.usage));
-  const out = parseJson(res.text);
-  if (!out || typeof out !== "object" || Array.isArray(out)) { console.error("mark parse", code, res.truncated, res.text.slice(0, 300)); await refund(); return { resp: json(502, { code: "upstream_error", message: "The marker had a problem reading that. Try again." }) }; }
+  const isObj = (v: any) => !!v && typeof v === "object" && !Array.isArray(v);
+  let out = parseJson(res.text);
+  if (!isObj(out)) {
+    // Unreadable even after repair: log enough to see why, then mark it again once rather than fail the student.
+    console.error("mark parse", code, res.truncated, res.text.length, res.text.slice(0, 300), "…", res.text.slice(-300));
+    const again = await ask();
+    if (again.ok) {
+      EdgeRuntime.waitUntil(recordSpend(service, SONNET, again.usage));
+      out = parseJson(again.text);
+      if (isObj(out)) res = again;
+      else console.error("mark parse retry", code, again.truncated, again.text.length, again.text.slice(0, 300));
+    } else console.error("mark retry upstream", code, again.status, again.text.slice(0, 300));
+  }
+  if (!isObj(out)) { await refund(); return { resp: json(502, { code: "upstream_error", message: "The marker had a problem reading that. Try again." }) }; }
   if (out.refused) {
     await refund();
     return { resp: json(200, { refused: true, message: String(out.refuse_reason || "This looks like coursework you’ll submit. The marker is for exam practice only.") }) };
