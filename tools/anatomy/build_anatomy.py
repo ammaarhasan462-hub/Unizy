@@ -5,8 +5,8 @@ Source geometry is the browser-ready repack of BodyParts3D 4.0 (male) and the Hu
 from https://github.com/ashemag/human-atlas (code MIT, anatomy data CC BY 4.0). Fetch it once:
 
   git clone --filter=blob:none --no-checkout https://github.com/ashemag/human-atlas /tmp/ha && cd /tmp/ha
-  git checkout HEAD -- public/models/atlas.json $(for i in 0 1 3 4 5 6 7 8 9 10 11 12 13; do echo public/models/body-$i.bin.gz; done)
-  mkdir -p female && for i in 5 6 7; do git show d72b4f6:public/models/female-$i.bin.gz > female/female-$i.bin.gz; done
+  git checkout HEAD -- public/models/atlas.json $(for i in $(seq 0 14); do echo public/models/body-$i.bin.gz; done)
+  mkdir -p female && for i in $(seq 0 9); do git show d72b4f6:public/models/female-$i.bin.gz > female/female-$i.bin.gz; done
   git show d72b4f6:public/models/atlas-female.json > female/atlas-female.json
 
 then:  python3 tools/anatomy/build_anatomy.py /tmp/ha
@@ -54,10 +54,19 @@ def geom(src, part):
 
 
 def match(parts, pat):
+    # "@L" / "@R" at the end keeps only meshes on that side of the body, for names the atlas doesn't give a side
+    # (e.g. "mammary lobe@L"). In both atlases the body's right is negative x.
+    side = None
+    if pat.endswith("@L") or pat.endswith("@R"):
+        pat, side = pat[:-2], pat[-1]
     if pat.startswith("re:"):
         r = re.compile(pat[3:])
-        return [p for p in parts if r.search(p["name"])]
-    return [p for p in parts if p["name"] == pat]
+        out = [p for p in parts if r.search(p["name"])]
+    else:
+        out = [p for p in parts if p["name"] == pat]
+    if side:
+        out = [p for p in out if ((p["bounds"][0][0] + p["bounds"][1][0]) / 2 < 0) == (side == "R")]
+    return out
 
 
 # ---- female → male alignment for the mixed "Organs" scene (least-squares scale + translation on shared landmarks)

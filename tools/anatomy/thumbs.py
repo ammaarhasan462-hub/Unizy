@@ -9,7 +9,12 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "site/assets/anatomy/thumbs"
 PICK = {"skull": "temporal", "arm": "humerus", "hand": "scaphoid", "leg": "femur", "foot": "calcaneus", "spine": "true",
         "brain": "frontal", "deepbrain": "hippocampus", "heart": "lv", "lungs": "rul", "organs": "liver",
-        "armmuscles": "deltoid", "legmuscles": "rf"}
+        "armmuscles": "deltoid", "legmuscles": "rf",
+        "knee": "acl", "teeth": "molars1", "eye": "iris", "orbit": "lr", "larynx": "thyroid", "throat": "tongue", "neck": "scm",
+        "brainstem": "hemis", "brainarteries": "mca", "heartinside": "lv", "airways": "main", "bowel": "trans", "liver": "gb",
+        "kidney": "pyramids", "malepelvis": "vas", "femalepelvis": "body", "breast": "lobes", "forearm": "fds", "handmuscles": "apb",
+        "hipmuscles": "piri", "legfoot": "tp", "back": "long", "trunkwall": "eo", "pelvicfloor": "pc", "aorta": "arch",
+        "armarteries": "brachial", "legarteries": "femoral", "veins": "ivc", "armveins": "cephalic", "legveins": "gsv"}
 
 
 async def main():

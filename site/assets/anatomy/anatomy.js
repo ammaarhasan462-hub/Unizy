@@ -5,15 +5,25 @@ import { Viewer, loadSetData } from './viewer.js';
 
 const BASE = '/assets/anatomy/';
 const GROUPS = [
-  ['Bones', ['skull', 'spine', 'arm', 'hand', 'leg', 'foot']],
-  ['Brain', ['brain', 'deepbrain']],
-  ['Chest and abdomen', ['heart', 'lungs', 'organs']],
-  ['Muscles', ['armmuscles', 'legmuscles']]
+  ['Bones and joints', ['skull', 'spine', 'arm', 'hand', 'leg', 'foot', 'knee']],
+  ['Head and neck', ['teeth', 'eye', 'orbit', 'larynx', 'throat', 'neck']],
+  ['Brain', ['brain', 'deepbrain', 'brainstem', 'brainarteries']],
+  ['Chest and abdomen', ['heart', 'heartinside', 'lungs', 'airways', 'organs', 'bowel', 'liver', 'kidney']],
+  ['Reproductive', ['malepelvis', 'femalepelvis', 'breast']],
+  ['Muscles', ['armmuscles', 'forearm', 'handmuscles', 'legmuscles', 'hipmuscles', 'legfoot', 'back', 'trunkwall', 'pelvicfloor']],
+  ['Blood vessels', ['aorta', 'armarteries', 'legarteries', 'veins', 'armveins', 'legveins']]
 ];
 const PEN = { miss: 2000, hint: 2000, reveal: 5000 };
 const NOUN = { skull: 'bones of the skull', arm: 'bones of the shoulder and arm', hand: 'bones of the hand and wrist', leg: 'bones of the hip and leg',
   foot: 'bones of the foot and ankle', spine: 'parts of the spine and ribcage', brain: 'parts of the brain', deepbrain: 'deep brain structures',
-  heart: 'parts of the heart', lungs: 'parts of the lungs and airways', organs: 'organs of the chest and abdomen', armmuscles: 'upper limb muscles', legmuscles: 'lower limb muscles' };
+  heart: 'parts of the heart', lungs: 'parts of the lungs and airways', organs: 'organs of the chest and abdomen', armmuscles: 'upper limb muscles', legmuscles: 'lower limb muscles',
+  knee: 'parts of the knee joint', teeth: 'types of adult teeth', eye: 'parts of the eye', orbit: 'eye muscles and orbital nerves', larynx: 'parts of the larynx',
+  throat: 'muscles and glands of the mouth and throat', neck: 'neck muscles', brainstem: 'parts of the brainstem and cerebellum', brainarteries: 'arteries of the brain',
+  heartinside: 'structures inside the heart', airways: 'parts of the bronchial tree', bowel: 'parts of the bowel', liver: 'parts of the liver, bile ducts and pancreas',
+  kidney: 'parts of the kidney and bladder', malepelvis: 'parts of the male reproductive system', femalepelvis: 'parts of the female reproductive system', breast: 'parts of the breast',
+  forearm: 'forearm muscles', handmuscles: 'hand muscles', hipmuscles: 'deep hip and thigh muscles', legfoot: 'leg and foot muscles', back: 'back muscles',
+  trunkwall: 'muscles of the chest and abdominal wall', pelvicfloor: 'pelvic floor muscles', aorta: 'branches of the aorta', armarteries: 'arteries of the arm',
+  legarteries: 'arteries of the leg', veins: 'major veins', armveins: 'veins of the arm', legveins: 'veins of the leg' };
 const KB = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const norm = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -28,7 +38,7 @@ const icon = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d 
 
 let MAN = null;
 async function manifest() {
-  if (!MAN) MAN = fetch(BASE + 'sets.json?v=4').then((r) => { if (!r.ok) throw new Error('Couldn’t load the anatomy sets.'); return r.json(); });
+  if (!MAN) MAN = fetch(BASE + 'sets.json?v=5').then((r) => { if (!r.ok) throw new Error('Couldn’t load the anatomy sets.'); return r.json(); });
   return MAN;
 }
 

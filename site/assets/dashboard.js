@@ -1048,7 +1048,7 @@
     }
     if (!$('an-css')) { var l = document.createElement('link'); l.id = 'an-css'; l.rel = 'stylesheet'; l.href = '/assets/anatomy/anatomy.css?v=1'; document.head.appendChild(l); }
     if (!host.firstChild) host.innerHTML = '<p class="mk-busy"><span class="spin"></span>Loading anatomy…</p>';
-    anatLoading = anatLoading || import('/assets/anatomy/anatomy.js?v=1');
+    anatLoading = anatLoading || import('/assets/anatomy/anatomy.js?v=2');
     anatLoading.then(function (m) {
       anatMod = m; if (tabOf(location.pathname) !== 'anatomy') return;
       m.mount(host, { rpc: function (name, args) { return rest('rpc/' + name, { method: 'POST', body: args || {} }); }, uni: uniId(), nav: nav, best: S.anatBest || {} });
