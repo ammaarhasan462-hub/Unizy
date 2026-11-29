@@ -84,6 +84,8 @@ const ss = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 const lerp = (a, b, t) => a + (b - a) * t;
+// the interior's furniture is drawn only within NEAR_R metres of the interior (createIntro: nearOnly)
+const NEAR_LAYER = 1, NEAR_R = 120;
 
 const GRADE = {
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uVig: { value: 0.5 }, uFlash: { value: 0 }, uSplit: { value: 0 }, uGrain: { value: 0.014 } },
@@ -189,16 +191,27 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   const mergeCampus = () => {
     try {
       const keepApart = [];
-      const walk = (v, d) => {
+      const walk = (v, d, out = keepApart) => {
         if (!v || typeof v !== 'object' || d > 4) return;
-        if (v.isObject3D) { keepApart.push(v); return; }
+        if (v.isObject3D) { out.push(v); return; }
         if (v.isMaterial || v.isTexture || v.isBufferGeometry || v.isMatrix4 || v.isVector3 || v.isColor) return;
-        (Array.isArray(v) ? v : Object.values(v)).forEach((x) => walk(x, d + 1));
+        (Array.isArray(v) ? v : Object.values(v)).forEach((x) => walk(x, d + 1, out));
       };
       walk(ucl.furn, 0); walk(ucl.clockHands, 0);
       mergeInterior(ucl.lib, keepApart, ['wood', 'wood2']);
+      // the furniture (hand-built, and below the scanned pieces) is drawn only near the interior: see NEAR_LAYER
+      const furn = [];
+      walk(ucl.furn, 0, furn);
+      nearOnly(furn);
     } catch (e) { console.error(e); }
   };
+  // The interior's furniture is on its own layer, which the camera sees only within NEAR_R of the interior: from
+  // farther it is hidden inside the building, but the scanned pieces alone were about 2.2M triangles a frame (UCL's
+  // reading room, seen from 250 m at 0.56) and the hand-built ones hundreds of draw calls. Meshes only: a light on
+  // the layer would drop out of the light count and recompile every program. Shadows follow (three's shadow pass
+  // tests the main camera's layers), so the shadow map is redrawn when it flips.
+  const nearOnly = (list) => list.forEach((o) => o && o.isObject3D && o.traverse((c) => { if (c.isMesh) c.layers.set(NEAR_LAYER); }));
+  const withNear = (f) => { const had = camera.layers.isEnabled(NEAR_LAYER); camera.layers.enable(NEAR_LAYER); try { return f(); } finally { if (!had) camera.layers.disable(NEAR_LAYER); } };
   // photo-scanned furniture and surfaces for the reading room, swapped in once they have loaded. Fetched only once the
   // visitor has chosen this university and the world is built, so it never competes with the city's own download
   let intEnv = null, realismStarted = false;
@@ -218,6 +231,9 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
         const res = imp || generic ? upgradeHall(renderer, ucl, A, { mobile, chair: W.chair }) : upgradeLibrary(renderer, ucl, A, { mobile });
         if (res) {
           intEnv = res.env;
+          nearOnly(res.added || []);
+          // their textures go up now, not on the first frame they are drawn (within NEAR_R, mid-flight)
+          (res.added || []).forEach((o) => o.traverse((c) => (c.material ? [].concat(c.material) : []).forEach((m) => ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'].forEach((k) => { if (m[k] && m[k].isTexture) try { renderer.initTexture(m[k]); } catch (e) { /* ignore */ } }))));
           // the reading room reflects the photographed interior; set per material, so the scene's environment
           // never swaps (a swap would recompile every shader)
           if (intEnv) {
@@ -376,7 +392,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     try {
       renderer.shadowMap.needsUpdate = true;
       renderer.setRenderTarget(warmRT);
-      renderer.render(scene, camera);
+      withNear(() => renderer.render(scene, camera));
     } catch (e) { /* ignore */ }
     renderer.setRenderTarget(prevRT);
     changed.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; });
@@ -392,7 +408,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       renderer.setRenderTarget(composer.readBuffer);
       // three's compileAsync polls materials that may be disposed meanwhile (a uni switch) and throws;
       // poll here with a guard instead
-      const mats = renderer.compile(scene, camera);
+      const mats = withNear(() => renderer.compile(scene, camera));
       const ext = renderer.extensions.get('KHR_parallel_shader_compile');
       const done = !ext ? null : new Promise((res) => {
         const poll = () => {
@@ -465,7 +481,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       for (const o of objs) {
         const prevRT = renderer.getRenderTarget();
         renderer.setRenderTarget(composer.readBuffer);
-        try { renderer.compile(o, camera, scene).forEach((m) => all.add(m)); } catch (e) { /* ignore */ }
+        try { withNear(() => renderer.compile(o, camera, scene)).forEach((m) => all.add(m)); } catch (e) { /* ignore */ }
         renderer.setRenderTarget(prevRT);
         yield;
       }
@@ -488,7 +504,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
         parts.forEach((o, j) => { o.visible = j >= i && j < i + 6; });
         const culled = [];
         parts.slice(i, i + 6).forEach((o) => o.traverse((c) => { culled.push([c, c.frustumCulled, c.visible]); c.frustumCulled = false; c.visible = true; }));
-        try { renderer.setRenderTarget(warmRT); renderer.render(scene, camera); } catch (e) { /* ignore */ }
+        try { renderer.setRenderTarget(warmRT); withNear(() => renderer.render(scene, camera)); } catch (e) { /* ignore */ }
         renderer.setRenderTarget(prevRT);
         culled.forEach(([c, f, v]) => { c.frustumCulled = f; c.visible = v; });
         parts.forEach((o, j) => { o.visible = was[j]; });
@@ -680,7 +696,14 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     // the furnished interior (hundreds of small draw calls) only once the camera is within 300 m of it
     if (ucl.lib) {
       ucl.lib.getWorldPosition(libPos);
-      ucl.lib.visible = camera.position.distanceTo(libPos) < 300;
+      const dl = camera.position.distanceTo(libPos);
+      ucl.lib.visible = dl < 300;
+      // and its furniture only within NEAR_R
+      const near = dl < NEAR_R;
+      if (near !== camera.layers.isEnabled(NEAR_LAYER)) {
+        if (near) camera.layers.enable(NEAR_LAYER); else camera.layers.disable(NEAR_LAYER);
+        renderer.shadowMap.needsUpdate = true;
+      }
     }
     if (below !== wasBelow) { wasBelow = below; renderer.shadowMap.needsUpdate = true; }
 

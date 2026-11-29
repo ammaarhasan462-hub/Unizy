@@ -303,7 +303,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     if (!rail) {
       const step = style === 1 ? 16 : 22, hgt = foot ? 3.2 : 5.2;
       const triple = style === 1 && paintH === '#3e6a56', ped = tmp.copy(paint).multiplyScalar(0.55).clone();
-      const close = !far && Math.hypot(cx, cz) < (mobile ? 900 : 1500);
+      const close = !far && Math.hypot(cx, cz) < (mobile ? 900 : 1600);
       for (let s = 6; s < L - 4; s += step) for (const sd of [-1, 1]) {
         const v = sd * (hv - 0.25), y0 = yd(s) + par, face = sd > 0 ? across : back;
         if (triple) {
