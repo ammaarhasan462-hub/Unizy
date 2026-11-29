@@ -1,5 +1,5 @@
 status: success
-sha: e747110397f09bbef637671b12278afc57490c22
+sha: cba0274eb81aac9cd045773c45ecbd65be3d45d0
 --- build
 
 > unizy-landing@1.0.0 build
@@ -9,7 +9,7 @@ sha: e747110397f09bbef637671b12278afc57490c22
    ▲ Next.js 15.5.29
 
    Creating an optimized production build ...
- ✓ Compiled successfully in 8.3s
+ ✓ Compiled successfully in 8.0s
    Skipping linting
    Checking validity of types ...
    Collecting page data ...
