@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#0d1117}#h{width:640px;height:640px}html.th body{background:transparent}</style></head>
+<body><div id="h"></div><script type="module">
+// Local check page for the Anatomy models (not deployed): /tools/anatomy/preview.html?set=skull&t=3
+import { Viewer, loadSetData } from '../../site/assets/anatomy/viewer.js';
+const q = new URLSearchParams(location.search);
+if (q.get('w')) { const h = document.getElementById('h'); h.style.width = q.get('w') + 'px'; h.style.height = q.get('h') + 'px'; document.documentElement.className = 'th'; }
+const man = await (await fetch('../../site/assets/anatomy/sets.json')).json();
+const meta = man.sets.find(s => s.id === q.get('set'));
+const v = new Viewer(document.getElementById('h'), { capture: true });
+const buf = await loadSetData(meta, '../../site/assets/anatomy/');
+v.load(meta, buf);
+const t = q.has('t') ? +q.get('t') : -1;
+v.set({ target: t, glass: +(q.get('glass') || 0.5), glassIdle: q.has('idle') ? +q.get('idle') : 0 });
+if (q.get('view')) v.view(q.get('view')); else if (t >= 0 && q.has('fly')) v.focus(t, {animate:false}); else v.home(false);
+v.renderNow(); v.renderNow();
+window.done = true;
+</script></body></html>
