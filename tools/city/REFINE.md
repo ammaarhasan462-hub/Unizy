@@ -62,7 +62,10 @@ Keep to these limits:
 - [x] **Look at the 116 shader programs.** List them (renderer.info.programs) and fold materials that differ only in colour or roughness into shared programs. Also check the 22 plain `onBeforeCompile` ones. (Done 2026-11-21: `atmo()` keys a program by its shader code, not the material's name. Every unpatched material shares the haze program for its feature set, and the facades, foliage and triplanar surfaces share one program per patch family (`userData.prog`). Start-up programs fell from 86–151 to 43–49. `PROGS=1 render_intro.py` lists them.)
 - [x] **The remaining programs.** About 32 of the 43–49 at start-up carry no haze key: the post-processing passes, the sky and cloud shaders, the shadow-depth variants and the unlit lamp materials. List them by cache key and see which variants (instancing, vertex colours, alpha test) can be shared or dropped. The `-ash` keys in `realism.js` and the city's `cityf` variants are separate patches and stay. (Done 2026-11-24: listed by cache key (`PROGS=file.json` in a copy of `render_intro.py` dumps `[name, cacheKey]`). Two were waste: the cloud shader, the heaviest, was compiled a second time for the screen before the picker though it is only drawn into `cloudRT`; and the interior's reflection was set on unlit `MeshBasicMaterial`s (bulbs, flames, shafts), so each compiled a second program mid-scroll (and was dimmed by it). Both gone: start-up 43–48 → 42–47, end of run 56–73 → 54–67. The rest are distinct: the post chain (GTAO, bloom's high pass, five blur kernel sizes and composite, output, grade), the sky's background, the two traffic shaders, six shadow-depth variants (instanced or not, instance colours, alpha-tested maps, side) and the unlit variants (instanced, vertex colours, transparent, mapped). Sharing those would change how things look.)
 - [x] **Railings by distance.** The railings are still one city-wide mesh. Split them by tile into the wall `THREE.LOD`'s near level (no extra draw: merge them into a mesh that is already drawn, or accept the draw only on near tiles), so far tiles do not draw them at all. Bay windows are done: they are detail triangles that far tiles skip. (Done 2026-11-26 without splitting by tile, so with no new draw call: the runs are sorted by their distance from the campus, and each render draws only the contiguous index range within sight of the camera, an annulus round the campus out to where the shader has cut a railing to nothing (0.3 m a pixel, at up to 1.5 device pixels per CSS pixel and the screen's edge). From higher than that the mesh is not drawn at all. `city.js`, the railings' `THREE.LOD` holder.)
-- [ ] **Measure on a real GPU.** Swiftshader is CPU-bound. If a free GitHub Actions runner or a browser trace can give GPU frame times, add that to `render_intro.py`.
+- [x] **Measure on a real GPU.** Swiftshader is CPU-bound. If a free GitHub Actions runner or a browser trace can give GPU frame times, add that to `render_intro.py`. (Done 2026-11-28 as far as it can go for free: GitHub's free hosted runners have no GPU (GPU runners are paid larger runners), so it cannot run in CI. `render_intro.py` now times each frame on the GPU with `EXT_disjoint_timer_query_webgl2` where the browser has it, one query from one rAF to the next, the median of 8, and prints `gpu N ms` after each frame's line; run it on a machine with a GPU for real GPU times. Swiftshader exposes the extension too, so it prints there, but that is the software rasteriser's time.)
+- [x] **The interior's furniture by distance.** (Done 2026-11-28.) The furnished interior was drawn from 300 m, hidden inside its building: at UCL's 0.56 frame (250 m off) the scanned chairs, frames and books alone were 2.2M of the frame's 2.98M triangles. The furniture (the hand-built pieces in `furn` and the scanned ones the upgrade adds) is now on its own layer, which the camera sees only within 200 m of the interior (`NEAR_LAYER`, `NEAR_R` in `engine.js`), with the shelves' books and the table lamps' shades; the room's shell keeps the 300 m rule. At 120 m it was missed through UCL's open doors at 0.62 (140 m off), so 200 m.
+- [ ] **Tree canopies in the aerial frames.** At 0.36 the canopies (`city-leaf`) are 0.31–0.33M of UCL's 0.71M triangles and `cityfan-far` another 0.11M (`PROGS`-style breakdown: hook each mesh's `onAfterRender` and difference `renderer.info.render.triangles`). A cheaper far level (crossed quads or an impostor beyond about 1.2 km), or fewer lobes at the middle level.
+- [ ] **The interior's remaining draw calls.** Between 200 and 300 m (UCL 0.56) the room's shell still draws about 280 separate meshes: the gilt ribs and rails (`goldi`, about 150) and the kept-apart wood (`rl-wood`, about 125) that `mergeInterior` skips. Merge them per material once the upgrade has picked its parts out, or draw the shell from nearer than 300 m (check UCL's doorway at 0.56–0.6, and the halls' windows at the other four, first).
 
 ## Realism backlog (top = next)
 
@@ -98,10 +101,13 @@ Keep to these limits:
 - [x] **The Thames, part 5:**
   - moor the boats at the real piers (OSM `man_made=pier`: Westminster, Embankment, Festival, Bankside, Tower) and the mapped houseboat moorings at Chelsea, in place of the procedural spacing. The skyline extract has them since 2026-11-24 (505 piers and jetties, 196 moorings); `bake_city.py` must write the river piers near each site (for example as `pr`), and `bridges.js` moor along them;
   - (done 2026-11-26: the piers, pontoons, jetties and moorings as `pr`, drawn from their outlines with brows, waiting rooms and piles, and the boats moored at them. The rest is split into part 6.)
-- [ ] **The Thames, part 6:**
+- [x] **The Thames, part 6:**
   - the piers' detail close up: the passenger piers' signs and canopies (Westminster's, Embankment's), Tower Millennium Pier's glazed roof, the brows' lattice sides, mooring bollards and fenders along the pontoons;
-  - the foreshore at low tide: the shingle beaches below the walls at Bankside and Queenhithe;
   - Westminster Bridge's triple-lantern lamp standards, and the dolphin lamps' shape on the Victoria Embankment;
+  - (done 2026-11-28: the passenger piers' name boards at the head of their brows and canopies over their boarding sides, the brows' lattice sides, timber fenders and bollards along the pontoons' open-water edges, Westminster Bridge's triple-lantern standards, the dolphin lamps' bases, collars and crowns. Tower Millennium Pier's glazed roof needs the pier's name from the bake, so it moves to part 7 with the rest.)
+- [ ] **The Thames, part 7:**
+  - Tower Millennium Pier's glazed roof: `bake_city.py` has no names in `pr`; add a flag (say 32) for it by name, then a glass canopy over its pontoon in `bridges.js` (only Queen Mary and LSE see it, 2 to 3 km off);
+  - the foreshore at low tide: the shingle beaches below the walls at Bankside and Queenhithe;
   - narrowboats with chimneys, roof clutter (bikes, plants, solar panels) and the towpath's moorings rings, close up;
   - the canals' narrow runs beyond the map (the Regent's Canal past King's Cross and Islington, the Limehouse Cut, the Grand Union to Paddington): too thin for the far ground's holes; perhaps as dark strips on the far ground's texture, with the outer city kept off them by a narrower margin than the river's 50 m.
 - [ ] **Trees:**
@@ -124,6 +130,55 @@ Keep to these limits:
 - [ ] **Mobile:** use a smaller radius, merge small buildings into blocks, and use a lower-resolution map texture. Test frame times.
 
 ## Log
+
+- 2026-11-28 (night, branch `city-refine-2026-11-28`): the piers' detail, Westminster Bridge's triple lanterns and the Embankment's dolphin lamps; the interior's furniture no longer drawn from outside its building; GPU times in `render_intro.py`.
+  - Realism: the Thames, part 6 (the piers' detail and the two lamp items; the rest is split into part 7). All in `bridges.js`, in the bridges' mesh and its lamps' mesh: no new draw call.
+    - The passenger piers: a navy name board with a pale band on two posts at the head of each brow on the Embankment, and a canopy on slim posts from the waiting room out over the boarding side (within 1.3 km of the campus; 700 m on mobile).
+    - The brows' sides are lattice girders (top and bottom chords and diagonals) in place of a solid panel, and the floating pontoons' open-water sides have timber fenders down to the water and black bollards along the deck's edge (within 450 m; 250 m on mobile, where they are a pixel or more).
+    - Westminster Bridge (its green paint) has the triple-lantern standards: a pedestal, the column, two lanterns on scrolled arms beside the top one (the arms and pedestals within 1.6 km).
+    - The Embankment's lamps are dolphin lamps near the campus: the broad base round the column within 450 m, the collar and crown within 250 m (300 m and 150 m on mobile).
+    - Tower Millennium Pier's glazed roof needs a name flag from the bake (part 7).
+  - Results by university (`renders/2026-11-28.jpg`, `-pairs.jpg`):
+    - King's: the clearest change, close up. Westminster Bridge's triple lanterns read at once along both parapets, Temple Pier's brow is an open girder, its pontoon has bollards, and the Embankment's lamps have their dolphin bases. From the intro's own frames (0.36 to 0.56) the piers are small and the frames barely change.
+    - LSE: Westminster Bridge's triple lanterns (1.5 km off) and Temple Pier's detail; small from the intro's frames.
+    - UCL, Imperial, Queen Mary: no pier or bridge detail near enough to see (the river is 1.8 km and more away). Their 0.56 frames look the same as before, drawn with far fewer triangles (below).
+  - Lag: "Measure on a real GPU" (backlog), and the interior's furniture by distance (new item, ticked).
+    - GPU: free GitHub-hosted runners have no GPU, so it cannot run in CI. `render_intro.py` now prints `gpu N ms` per frame from `EXT_disjoint_timer_query_webgl2` where the browser has it. Swiftshader exposes it too, but its times swing ±20% run to run (Imperial desktop 0.36 read 1382 → 1665 ms with fewer triangles), so the table keeps to ms between frames, draws and triangles; the GPU times are noted below.
+    - The interior's furniture (the hand-built pieces, the scanned chairs, frames, busts and books, and the table lamps' shades) is on its own layer, which the camera sees only within 200 m of the interior; the shadow map is redrawn when it flips, and the scanned pieces' textures go up when they load (they used to on their first frame drawn, mid-flight). At 0.56 the camera is 235 m from UCL's reading room, 215 m from Imperial's hall and 211 m from Queen Mary's: their 0.56 frames lose 2.26M, 0.49M and 0.57M triangles (desktop), 1.72M, 0.48M and 0.39M (mobile), and 5 to 72 draw calls. LSE (198 m) and King's (125 m) are nearer at 0.56, so unchanged there. A first version used 120 m: the furniture then went missing through UCL's open doors at 0.62 (140 m), so 200 m. Frames 0.52 to 0.66 at every university, before and after, match.
+    - Paying for the piers: the Embankment's lamp columns stop at 1.6 km (1 km on mobile; the lanterns go on) and the festoons beyond have half as many bulbs, a little larger; the bollards are crossed quads. A first version (detail out to 1.3 km, dolphins to 1.4 km) put King's 0.47 up 0.0035M (+0.6%); now it is level.
+  - Before → after: before from main's build (a copy of `site/`), after from the final build; UCL, Imperial and Queen Mary interleaved with a second before batch, LSE and King's with a third (4-decimal triangles). Ms are swiftshader ms between frames, so only the change counts.
+
+    | Desktop | engine up | 0.36: ms / draws / tris | 0.47: ms / draws / tris | 0.56: ms / draws / tris |
+    |---|---|---|---|---|
+    | UCL | 26 → 28 s | 1450 → 1450 / 237 → 237 / 0.7111 → 0.7114M | 1150 → 1100 / 202 → 202 / 0.8207 → 0.8209M | 2383 → 1333 / 646 → 574 / 2.9831 → 0.7258M |
+    | Imperial | 35 → 34 s | 1600 → 1617 / 381 → 381 / 0.8357 → 0.8332M | 1667 → 1566 / 358 → 358 / 1.0934 → 1.0899M | 1400 → 1167 / 479 → 473 / 1.3820 → 0.8951M |
+    | LSE | 32 → 30 s | 1617 → 1683 / 259 → 260 / 0.7663 → 0.7657M | 1250 → 1217 / 216 → 216 / 0.6307 → 0.6299M | 1483 → 1467 / 268 → 268 / 0.9366 → 0.9359M |
+    | Queen Mary | 33 → 30 s | 1383 → 1283 / 363 → 363 / 0.6409 → 0.6409M | 1083 → 1100 / 315 → 315 / 0.8158 → 0.8158M | 1400 → 1233 / 361 → 355 / 1.6339 → 1.0655M |
+    | King's | 27 → 26 s | 1483 → 1617 / 252 → 252 / 0.7404 → 0.7411M | 1200 → 1233 / 224 → 224 / 0.5587 → 0.5577M | 1533 → 1450 / 299 → 299 / 0.7934 → 0.7942M |
+
+    | Mobile | engine up | 0.36: ms / draws / tris | 0.47: ms / draws / tris | 0.56: ms / draws / tris |
+    |---|---|---|---|---|
+    | UCL | 7.6 → 7.5 s | 167 → 150 / 178 → 178 / 0.4654 → 0.4657M | 167 → 167 / 165 → 165 / 0.5076 → 0.5078M | 450 → 167 / 451 → 379 / 2.2404 → 0.5232M |
+    | Imperial | 11.4 → 11.9 s | 150 → 150 / 306 → 306 / 0.4049 → 0.4051M | 167 → 150 / 288 → 288 / 0.5402 → 0.5404M | 250 → 167 / 422 → 416 / 0.9757 → 0.4916M |
+    | LSE | 10.3 → 10.8 s | 133 → 133 / 185 → 185 / 0.3520 → 0.3513M | 117 → 133 / 170 → 170 / 0.3947 → 0.3940M | 167 → 167 / 229 → 229 / 0.7296 → 0.7289M |
+    | Queen Mary | 10.8 → 11.4 s | 133 → 133 / 261 → 261 / 0.3379 → 0.3379M | 133 → 117 / 246 → 246 / 0.3888 → 0.3888M | 217 → 133 / 315 → 310 / 0.8545 → 0.4677M |
+    | King's | 10.8 → 10.3 s | 133 → 183 / 189 → 189 / 0.3693 → 0.3692M | 117 → 183 / 177 → 177 / 0.3523 → 0.3522M | 167 → 150 / 262 → 262 / 0.5708 → 0.5707M |
+
+  - Repeats and spread:
+    - King's mobile, six more runs alternating (before, after, after, before, before, after): 0.36 at 183 / 183 / 183 → 183 / 183 / 217 ms (GPU 149 / 146 → 151 / 151 / 148 ms), 0.47 at 133 / 133 → 117 / 117 / 133 ms, 0.56 at 167 / 183 → 150 / 150 / 150 ms. The table's 133 → 183 is the rAF quantum (about 17 ms) moving, not the build. Level.
+    - King's desktop 0.36 read 1733, 1467 and 1483 ms before and 1500, 1617 and 1617 after across three batches: level within that spread. LSE desktop's draws at 0.36 read 258, 259, 259 before and 259, 260 after (the railings' draw range); level.
+    - Engine up moved by ±5 s on desktop and ±1 s on mobile between the two before batches (Imperial desktop 43.5 and 35.3 s, Queen Mary mobile 12.7 and 10.8 s); the after runs sit inside that.
+    - GPU (swiftshader, before → after) at 0.56: UCL 2414 → 1371 ms desktop and 410 → 183 ms mobile, Imperial 1428 → 1181 and 200 → 172, Queen Mary 1498 → 1242 and 191 → 129.
+    - So: at 0.56, triangles down 35–77% at UCL, Imperial and Queen Mary (the furniture), with 5–72 fewer draw calls and ms down; elsewhere draws and triangles level (within ±0.1%) or lower; programs level at start-up (42–47) and at the end (55–68); ms per frame and engine up level within noise.
+  - Size: no rebake, so the city JSON is unchanged (0.77 to 1.04 MB gzipped). City vertices −0.08% to +0.09% (desktop 2.55M to 2.74M, mobile 0.83M to 0.89M).
+  - Checks:
+    - no console errors at any of the five universities, on desktop or mobile (only the usual parallel-compile warning);
+    - the engine starts everywhere;
+    - the hand-built UCL fallback still works with `ucl.json` missing (only its expected 404; the hand-built city renders, and the skip button clears the intro).
+  - Sheets: `renders/2026-11-28.jpg` (UCL, Imperial and Queen Mary at 0.56, now without the hidden furniture; Westminster Bridge from LSE and King's; King's Embankment by Temple Pier), `-pairs.jpg` (King's Westminster Bridge, Embankment and Temple Pier's brow, LSE's Westminster Bridge, UCL at 0.56, before and after).
+  - Next:
+    - "The Thames, part 7": Tower Millennium Pier's glazed roof (a name flag in the bake), the foreshore, the narrowboats' detail, the canals beyond the map;
+    - "Tree canopies in the aerial frames" is now the top lag item.
 
 - 2026-11-26 (night, branch `city-refine-2026-11-26`): the boats moored at the real piers, pontoons and moorings; the railings drawn only within sight of the camera.
   - Realism: the Thames, part 5 (its first item; the rest is split into part 6).
