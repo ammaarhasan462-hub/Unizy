@@ -456,15 +456,15 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     // the standards (dark iron, a lantern on each), and the festoons of bulbs strung between neighbours
     // near the campus they are the Embankment's dolphin lamps: the coiled dolphins round a broad base, a fluted
     // column with a collar under the globe, and a crown on top
-    const hp = 3.6, fb = mobile ? 3.6 : 2.0, DOLPH = mobile ? 400 : 700, POST = mobile ? 1000 : 1600;
+    const hp = 3.6, fb = mobile ? 3.6 : 2.0, DOLPH = mobile ? 300 : 450, CROWN = mobile ? 150 : 250, POST = mobile ? 1000 : 1600;
     lamps.forEach((l, i) => {
       if (!l) return;
       const [x, z] = l;
       // beyond POST the column is a fifth of a pixel wide: the lantern alone
       const dl = Math.hypot(x, z);
       if (dl < POST) xq(x, z, 0.09, 0.09, TOP, TOP + hp, lampPost);
-      if (dl < DOLPH) {
-        xq(x, z, 0.36, 0.13, TOP, TOP + 1.15, lampPost);
+      if (dl < DOLPH) xq(x, z, 0.36, 0.13, TOP, TOP + 1.15, lampPost);
+      if (dl < CROWN) {
         xq(x, z, 0.2, 0.2, TOP + hp - 0.18, TOP + hp - 0.04, lampPost);
         xq(x, z, 0.05, 0.16, TOP + hp + 0.62, TOP + hp + 0.8, lampPost);
       }
@@ -474,9 +474,11 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       const D = Math.hypot(m[0] - x, m[1] - z);
       if (D > 34) return;
       const dir = [(m[0] - x) / D, (m[1] - z) / D];
-      for (let s = fb / 2; s < D; s += fb) {
+      // beyond POST the bulbs are a fifth of a pixel apart: half as many, a little larger
+      const fs = dl < POST ? fb : fb * 2, bs = (mobile ? 0.2 : 0.15) * (dl < POST ? 1 : 1.3);
+      for (let s = fs / 2; s < D; s += fs) {
         const t = s / D;
-        bulb(x + (m[0] - x) * t, TOP + hp - 0.25 - 1.0 * 4 * t * (1 - t), z + (m[1] - z) * t, mobile ? 0.2 : 0.15, FEST, dir);
+        bulb(x + (m[0] - x) * t, TOP + hp - 0.25 - 1.0 * 4 * t * (1 - t), z + (m[1] - z) * t, bs, FEST, dir);
       }
     });
 
@@ -517,7 +519,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     const PONT = water + 1.0, HUT = new THREE.Color(1.05, 0.86, 0.6);
     // the close-up detail (the brows' lattice sides, name boards, canopies, fenders and bollards) near the campus only
     // (the small parts, under a pixel wide beyond: SMALL; the name boards and canopies: DETAIL)
-    const DETAIL = mobile ? 700 : 1300, SMALL = mobile ? 300 : 600, fendC = new THREE.Color('#1e1a16'), bollC = new THREE.Color('#141516'), canC = new THREE.Color('#2c3338');
+    const DETAIL = mobile ? 700 : 1300, SMALL = mobile ? 250 : 450, fendC = new THREE.Color('#1e1a16'), bollC = new THREE.Color('#141516'), canC = new THREE.Color('#2c3338');
     const bbs = banks.map((rings) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; rings[0].forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0, x1, z0, z1]; });
     const pipR = (x, z, r) => { let ins = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ins = !ins; } return ins; };
     const wet = (x, z) => banks.some((rings, k) => { const b = bbs[k]; return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && pipR(x, z, rings[0]) && !rings.slice(1).some((h) => pipR(x, z, h)); });
@@ -618,7 +620,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
           }
           if (el >= 8) for (let s = 3; s < el - 2; s += 10) {
             const x = xa + ue[0] * s - out[0] * 0.55, z = za + ue[1] * s - out[1] * 0.55;
-            prism([x, z], ue, [[-0.17, -0.17], [0.17, -0.17], [0.17, 0.17], [-0.17, 0.17]], y1, y1 + 0.5, bollC);
+            xq(x, z, 0.17, 0.14, y1, y1 + 0.5, bollC);
           }
         }
         if (el >= 10 && w4) edges.push({ a: [xa, za], u: ue, out, el, far: Math.hypot(mx - bx, mz - bz) });
@@ -637,7 +639,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
             const pt = (t, h) => [a0[0] + (a1[0] - a0[0]) * t, ya + (yb - ya) * t + h, a0[1] + (a1[1] - a0[1]) * t];
             if (!small) { quad(pt(0, 0), pt(1, 0), pt(1, 1.1), pt(0, 1.1), railC, out); return; }
             // close up the brow's sides are a lattice girder: top and bottom chords and diagonals between them
-            const H = 1.35, nd = Math.max(2, Math.round(bd / 1.7));
+            const H = 1.35, nd = Math.max(2, Math.round(bd / 2.3));
             quad(pt(0, -0.05), pt(1, -0.05), pt(1, 0.17), pt(0, 0.17), railC, out);
             quad(pt(0, H - 0.14), pt(1, H - 0.14), pt(1, H), pt(0, H), railC, out);
             const dw = 0.07 / bd;
