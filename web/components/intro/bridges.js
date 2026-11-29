@@ -456,12 +456,14 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     // the standards (dark iron, a lantern on each), and the festoons of bulbs strung between neighbours
     // near the campus they are the Embankment's dolphin lamps: the coiled dolphins round a broad base, a fluted
     // column with a collar under the globe, and a crown on top
-    const hp = 3.6, fb = mobile ? 3.6 : 2.0, DOLPH = mobile ? 800 : 1400;
+    const hp = 3.6, fb = mobile ? 3.6 : 2.0, DOLPH = mobile ? 400 : 700, POST = mobile ? 1000 : 1600;
     lamps.forEach((l, i) => {
       if (!l) return;
       const [x, z] = l;
-      xq(x, z, 0.09, 0.09, TOP, TOP + hp, lampPost);
-      if (Math.hypot(x, z) < DOLPH) {
+      // beyond POST the column is a fifth of a pixel wide: the lantern alone
+      const dl = Math.hypot(x, z);
+      if (dl < POST) xq(x, z, 0.09, 0.09, TOP, TOP + hp, lampPost);
+      if (dl < DOLPH) {
         xq(x, z, 0.36, 0.13, TOP, TOP + 1.15, lampPost);
         xq(x, z, 0.2, 0.2, TOP + hp - 0.18, TOP + hp - 0.04, lampPost);
         xq(x, z, 0.05, 0.16, TOP + hp + 0.62, TOP + hp + 0.8, lampPost);
@@ -514,7 +516,8 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     const hutC = new THREE.Color('#d8d5cb'), hutRoof = new THREE.Color('#3b4146'), pile = new THREE.Color('#2b2621'), jettyDeck = new THREE.Color('#6a6155');
     const PONT = water + 1.0, HUT = new THREE.Color(1.05, 0.86, 0.6);
     // the close-up detail (the brows' lattice sides, name boards, canopies, fenders and bollards) near the campus only
-    const DETAIL = mobile ? 700 : 1300, fendC = new THREE.Color('#1e1a16'), bollC = new THREE.Color('#141516'), canC = new THREE.Color('#2c3338');
+    // (the small parts, under a pixel wide beyond: SMALL; the name boards and canopies: DETAIL)
+    const DETAIL = mobile ? 700 : 1300, SMALL = mobile ? 300 : 600, fendC = new THREE.Color('#1e1a16'), bollC = new THREE.Color('#141516'), canC = new THREE.Color('#2c3338');
     const bbs = banks.map((rings) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; rings[0].forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0, x1, z0, z1]; });
     const pipR = (x, z, r) => { let ins = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) ins = !ins; } return ins; };
     const wet = (x, z) => banks.some((rings, k) => { const b = bbs[k]; return x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && pipR(x, z, rings[0]) && !rings.slice(1).some((h) => pipR(x, z, h)); });
@@ -577,7 +580,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       const u = [Math.cos(a), Math.sin(a)], vv = [-u[1], u[0]];
       const at = (s, v) => [cx + u[0] * s + vv[0] * v, cz + u[1] * s + vv[1] * v];
       const toB = [bx - cx, bz - cz], land = Math.sign(toB[0] * vv[0] + toB[1] * vv[1]) || 1;
-      const floating = !!(fl & 2), passenger = !!(fl & 8), close = d < NEAR, detail = d < DETAIL;
+      const floating = !!(fl & 2), passenger = !!(fl & 8), close = d < NEAR, detail = d < DETAIL, small = d < SMALL;
       // the outline is anticlockwise in (x, z) (bake_city.py): an edge's outward side is its right
       let ar = 0;
       ring.forEach(([x0, z0], i) => { const [x1, z1] = ring[(i + 1) % ring.length]; ar += x0 * z1 - x1 * z0; });
@@ -608,7 +611,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
         }
         // close up, a floating pontoon's open-water sides carry timber fenders down to the water and black mooring
         // bollards along the deck's edge
-        if (floating && detail && w4 && el >= 4) {
+        if (floating && small && w4 && el >= 4) {
           for (let s = 1.2; s < el - 0.6; s += 3.2) {
             const x = xa + ue[0] * s + out[0] * 0.1, z = za + ue[1] * s + out[1] * 0.1;
             quad([x - ue[0] * 0.13, water - 0.15, z - ue[1] * 0.13], [x + ue[0] * 0.13, water - 0.15, z + ue[1] * 0.13], [x + ue[0] * 0.13, y1 + 0.1, z + ue[1] * 0.13], [x - ue[0] * 0.13, y1 + 0.1, z - ue[1] * 0.13], fendC, [out[0], 0, out[1]]);
@@ -632,7 +635,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
           if (close) [-1, 1].forEach((sd) => {
             const a0 = [p0[0] + e[0] * sd, p0[1] + e[1] * sd], a1 = [p1[0] + e[0] * sd, p1[1] + e[1] * sd], out = [e[0] * sd, 0, e[1] * sd];
             const pt = (t, h) => [a0[0] + (a1[0] - a0[0]) * t, ya + (yb - ya) * t + h, a0[1] + (a1[1] - a0[1]) * t];
-            if (!detail) { quad(pt(0, 0), pt(1, 0), pt(1, 1.1), pt(0, 1.1), railC, out); return; }
+            if (!small) { quad(pt(0, 0), pt(1, 0), pt(1, 1.1), pt(0, 1.1), railC, out); return; }
             // close up the brow's sides are a lattice girder: top and bottom chords and diagonals between them
             const H = 1.35, nd = Math.max(2, Math.round(bd / 1.7));
             quad(pt(0, -0.05), pt(1, -0.05), pt(1, 0.17), pt(0, 0.17), railC, out);
