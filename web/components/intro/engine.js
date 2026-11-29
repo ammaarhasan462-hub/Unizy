@@ -85,7 +85,7 @@ const ss = (a, b, x) => {
 };
 const lerp = (a, b, t) => a + (b - a) * t;
 // the interior's furniture is drawn only within NEAR_R metres of the interior (createIntro: nearOnly)
-const NEAR_LAYER = 1, NEAR_R = 120;
+const NEAR_LAYER = 1, NEAR_R = 200;
 
 const GRADE = {
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) }, uVig: { value: 0.5 }, uFlash: { value: 0 }, uSplit: { value: 0 }, uGrain: { value: 0.014 } },
@@ -202,12 +202,14 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       // the furniture (hand-built, and below the scanned pieces) is drawn only near the interior: see NEAR_LAYER
       const furn = [];
       walk(ucl.furn, 0, furn);
+      // and the shelves' books (about 0.28M triangles once the upgrade has textured them) and the table lamps' shades
+      if (ucl.lib) ucl.lib.traverse((o) => { const k = o.isMesh && o.material && o.material.userData && o.material.userData.key; if (k === 'books' || k === 'stack' || k === 'shade') furn.push(o); });
       nearOnly(furn);
     } catch (e) { console.error(e); }
   };
   // The interior's furniture is on its own layer, which the camera sees only within NEAR_R of the interior: from
   // farther it is hidden inside the building, but the scanned pieces alone were about 2.2M triangles a frame (UCL's
-  // reading room, seen from 250 m at 0.56) and the hand-built ones hundreds of draw calls. Meshes only: a light on
+  // reading room, seen from 250 m at 0.56). Nearer, it shows through UCL's open doors (at 0.62, 140 m off). Meshes only: a light on
   // the layer would drop out of the light count and recompile every program. Shadows follow (three's shadow pass
   // tests the main camera's layers), so the shadow map is redrawn when it flips.
   const nearOnly = (list) => list.forEach((o) => o && o.isObject3D && o.traverse((c) => { if (c.isMesh) c.layers.set(NEAR_LAYER); }));
