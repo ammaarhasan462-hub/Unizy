@@ -13,7 +13,8 @@
     { id: 'account', label: 'Account', path: '/dashboard/account', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0' },
     { id: 'cards', label: 'Flashcards', path: '/dashboard/cards' },
     { id: 'exam', label: 'Exam simulator', path: '/dashboard/exam' },
-    { id: 'anatomy', label: 'Anatomy', path: '/dashboard/anatomy' }
+    { id: 'anatomy', label: 'Anatomy', path: '/dashboard/anatomy' },
+    { id: 'quiz', label: 'Quiz', path: '/dashboard/quiz' }
   ];
   var S = { session: null, profile: undefined, mods: [], attempts: null, plan: null, courses: null, depts: null, setup: null, tutorBusy: false, histOpen: {}, histMod: '', today: null, cards: null, card: { i: 0, show: false }, all: null, rev: null, exam: { tier: 'exam', min: 45, fresh: true },
     mode: lsGet('unizy:mode') || 'arena', ragf: lsGet('unizy:ragf') || '', treeOpen: lsJson('unizy:tree') || {} };
@@ -178,6 +179,7 @@
     path = path.replace(/\/$/, '') || '/dashboard';
     if (path.indexOf('/dashboard/practice') === 0) return 'practice';
     if (path.indexOf('/dashboard/anatomy') === 0) return 'anatomy';
+    if (path.indexOf('/dashboard/quiz') === 0) return 'quiz';
     for (var i = 1; i < TABS.length; i++) if (path === TABS[i].path) return TABS[i].id;
     return 'home';
   }
@@ -202,6 +204,7 @@
     if (tab === 'cards' || tab === 'exam') setMode(tab); else if (tab === 'practice') setMode(/[?&]exam=/.test(location.search) ? 'exam' : 'arena');
     renderSide(); renderTop(); navAnatomy();
     if (tab !== 'anatomy' && anatMod) anatMod.leave();
+    if (tab !== 'quiz' && quizMod) quizMod.leave();
     if (tab === 'home') renderHome();
     else if (tab === 'cards') renderCards();
     else if (tab === 'exam') renderExam();
@@ -211,6 +214,7 @@
     else if (tab === 'account') renderAccount();
     else if (tab === 'play') renderPlay();
     else if (tab === 'anatomy') renderAnatomy();
+    else if (tab === 'quiz') renderQuiz();
     if (tab !== 'practice') window.scrollTo(0, 0); // the marker scrolls itself (e.g. to an opened topic)
   }
 
@@ -371,6 +375,7 @@
     var ok = function (h) { h = h.toLowerCase(); return tok.every(function (w) { return h.indexOf(w) >= 0; }); };
     if (!tok.length) ACTIONS.forEach(function (a) { out.push({ g: 'Go to', label: a[0], sub: a[2], href: a[1] }); });
     if (anatomyOn() && (!tok.length || ok('anatomy 3d bones skull muscles organs brain heart'))) out.push({ g: 'Go to', label: 'Anatomy', sub: '3D bones, organs and muscles', href: '/dashboard/anatomy' });
+    if (quizOn() && (!tok.length || ok('quiz game test match learn flashcards race leaderboard'))) out.push({ g: 'Go to', label: 'Quiz', sub: 'Games built from your modules', href: '/dashboard/quiz' });
     S.mods.forEach(function (m) { if (!tok.length || ok(m.code + ' ' + m.title)) out.push({ g: 'My modules', label: m.code, sub: m.title, href: '/dashboard/practice/' + m.code }); });
     if (tok.length) {
       var tops = [];
@@ -867,7 +872,7 @@
       if (!p.course && !S.mods.length) html += '<div class="hm-card hm-addcourse"><div><b>Add your course</b><p>Pick your course and year and we’ll add your modules, so practice questions and your tutor match what you study.</p></div><button type="button" class="btn primary" id="db-addcourse">Add my course</button></div>';
       html += '<div class="hm-top">' + (S.today ? nextHtml(nextUp()) : '<section class="hm-card hm-next">' + lab('Next up') + '<h2>Finding your next question…</h2></section>') + cardsBox() + '</div>';
       html += installHtml();
-      html += anatHomeCard();
+      html += anatHomeCard() + quizHomeCard();
       html += modulesHtml();
       html += focusHtml();
       html += recentHtml(a, st);
@@ -1030,20 +1035,25 @@
   }
 
   // ---------- Play (Unwind, the daily word game in play.js) ----------
-  // ---------- Anatomy (3D recall games): medicine students only, plus owner/admin accounts ----------
-  // A medic is anyone whose course is Medicine (MBBS, MBChB, BMBS…) or who has a module from a medical school.
-  var anatMod = null, anatLoading = null;
+  // ---------- Anatomy (3D recall games) for medicine and dentistry; Quiz (games from your modules) for every other course ----------
+  // A medic is anyone whose course is Medicine (MBBS, MBChB, BMBS…) or Dentistry (BDS), or who has a module from a medical
+  // or dental school. They get Anatomy in the menu; everyone else gets Quiz instead. Owner/admin accounts see both.
+  var anatMod = null, anatLoading = null, quizMod = null, quizLoading = null;
   function isMedic() {
-    var p = S.profile || {};
-    if (/\b(medicine|mbbs|mbchb|bmbs|mb ?bs|mb ?chb)\b/i.test(p.course || '') && !/veterinary/i.test(p.course || '')) return true;
-    return S.mods.some(function (m) { return /^(MBBS|MDSC|MEDI4|PCSM|MED\d|MEM\d)/.test(m.code || '') || /^(UCL Medical School|School of Medicine|School of Medicine and Dentistry)$/i.test(m.department || ''); });
+    var p = S.profile || {}, c = p.course || '';
+    if (/\b(medicine|mbbs|mbchb|bmbs|mb ?bs|mb ?chb|dentistry|dental surgery|bds)\b/i.test(c) && !/veterinary|dental (therapy|hygiene|technology|nursing)/i.test(c)) return true;
+    return S.mods.some(function (m) { return /^(MBBS|MDSC|MEDI4|PCSM|MED\d|MEM\d|BDS\d)/.test(m.code || '') || /^(UCL Medical School|School of Medicine|School of Medicine and Dentistry|Institute of Dentistry|UCL Eastman Dental Institute)$/i.test(m.department || ''); });
   }
   function anatomyOn() { return isMedic() || !!S.anatAdmin; }
-  function navAnatomy() { var a = document.querySelector('.db-nav a[data-tab="anatomy"]'); if (a) a.hidden = !anatomyOn(); }
+  function quizOn() { return !isMedic() || !!S.anatAdmin; }
+  function navAnatomy() {
+    var a = document.querySelector('.db-nav a[data-tab="anatomy"]'); if (a) a.hidden = !anatomyOn();
+    var q = document.querySelector('.db-nav a[data-tab="quiz"]'); if (q) q.hidden = !quizOn();
+  }
   function renderAnatomy() {
     var host = $('db-anatomy'); if (!host) return;
     if (!anatomyOn()) {
-      host.innerHTML = '<div class="db-hello"><h1>Anatomy</h1><p>3D anatomy games are for medicine students. Add your medicine course or modules and they appear here.</p></div><p><a class="btn primary" href="/dashboard/account#course">Change course and modules</a></p>';
+      host.innerHTML = '<div class="db-hello"><h1>Anatomy</h1><p>3D anatomy games are for medicine and dentistry students. Your course has Quiz instead: every topic of your modules as a quick game.</p></div><p><a class="btn primary" href="/dashboard/quiz">Open Quiz</a> <a class="btn" href="/dashboard/account#course">Change course and modules</a></p>';
       return;
     }
     if (!$('an-css')) { var l = document.createElement('link'); l.id = 'an-css'; l.rel = 'stylesheet'; l.href = '/assets/anatomy/anatomy.css?v=1'; document.head.appendChild(l); }
@@ -1057,6 +1067,34 @@
   function anatHomeCard() {
     if (!anatomyOn()) return '';
     return '<a class="hm-anat" href="/dashboard/anatomy"><img src="/assets/anatomy/thumbs/skull.webp?v=3" alt="" width="120" height="90"><span class="hm-ptx"><b>3D anatomy</b><span>Name every bone, organ and muscle on a real 3D model, then race other medics in Test mode.</span></span><span class="hm-pgo">Open</span></a>';
+  }
+  function renderQuiz() {
+    var host = $('db-quiz'); if (!host) return;
+    if (!quizOn()) {
+      host.innerHTML = '<div class="db-hello"><h1>Quiz</h1><p>Medicine and dentistry students have 3D Anatomy games instead.</p></div><p><a class="btn primary" href="/dashboard/anatomy">Open Anatomy</a></p>';
+      return;
+    }
+    if (!$('qz-css')) { var l = document.createElement('link'); l.id = 'qz-css'; l.rel = 'stylesheet'; l.href = '/assets/quiz/quiz.css?v=1'; document.head.appendChild(l); }
+    if (!host.firstChild) host.innerHTML = '<p class="mk-busy"><span class="spin"></span>Loading Quiz…</p>';
+    quizLoading = quizLoading || import('/assets/quiz/quiz.js?v=1');
+    quizLoading.then(function (m) {
+      quizMod = m; if (tabOf(location.pathname) !== 'quiz') return;
+      m.mount(host, {
+        rest: function (path) { return rest(path); },
+        rpc: function (name, args) { return rest('rpc/' + name, { method: 'POST', body: args || {} }); },
+        mods: S.mods.slice(), modCol: modCol, uni: uniId(), nav: nav, best: S.quizBest || (S.quizBest = {}), track: track,
+        addToDeck: function (code, cards) {
+          var me = uid(); if (!me || !cards.length) return Promise.resolve();
+          return rest('review_cards?on_conflict=user_id,code,front', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+            body: cards.map(function (c) { return { user_id: me, code: code, topic_pos: c.tp, front: String(c.f).slice(0, 600), back: String(c.b).slice(0, 1200) }; }) })
+            .then(function () { S.all = null; S.today = null; renderTop(); });
+        }
+      });
+    }).catch(function () { quizLoading = null; host.innerHTML = '<p>Couldn’t load Quiz. Check your connection and refresh the page.</p>'; });
+  }
+  function quizHomeCard() {
+    if (!quizOn() || !S.mods.length) return '';
+    return '<a class="hm-anat hm-quiz" href="/dashboard/quiz"><span class="hm-qzart" aria-hidden="true"><b>Q</b><i></i><i></i><i></i></span><span class="hm-ptx"><b>Quiz your modules</b><span>Every topic of your modules as a quick game. Learn the cards, then race other students in Test and Match.</span></span><span class="hm-pgo">Play</span></a>';
   }
 
   function renderPlay() {
@@ -1506,7 +1544,8 @@
         show();
         refreshStudy();
         if (window.Marker && tabOf(location.pathname) === 'practice') window.Marker.render();
-        rest('rpc/touch_activity', { method: 'POST', body: '{}' }).then(function (d) { if (d && d.excluded) { try { localStorage.setItem('unizy:notrack', '1'); } catch (e) {} S.anatAdmin = true; navAnatomy(); if (tabOf(location.pathname) === 'anatomy') renderAnatomy(); } }).catch(function () {});
+        rest('rpc/touch_activity', { method: 'POST', body: '{}' }).then(function (d) { if (d && d.excluded) { try { localStorage.setItem('unizy:notrack', '1'); } catch (e) {} S.anatAdmin = true; navAnatomy(); if (tabOf(location.pathname) === 'anatomy') renderAnatomy(); if (tabOf(location.pathname) === 'quiz') renderQuiz(); } }).catch(function () {});
+        rawRest('rpc/quiz_me', { method: 'POST', body: '{}' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) Object.assign(S.quizBest || (S.quizBest = {}), d); }).catch(function () {});
         rawRest('rpc/anatomy_me', { method: 'POST', body: '{}' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
           if (!d) return; S.anatBest = d.best || {}; if (d.admin && !S.anatAdmin) { S.anatAdmin = true; navAnatomy(); if (tabOf(location.pathname) === 'anatomy') renderAnatomy(); }
         }).catch(function () {});
