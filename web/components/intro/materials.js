@@ -263,9 +263,8 @@ export function leafMaterial(key, color) {
 }
 
 export function treeGeometry(seed, detail = 2) {
-  // welded so the lumpy canopy shades smoothly (no low-poly facets). detail 'mid': a 6 x 4 sphere, 36 triangles, between
-  // the icosahedron's 80 (detail 1) and 20 (detail 0), for lobes 10 to 15 pixels across
-  let g = detail === 'mid' ? new THREE.SphereGeometry(1, 6, 4) : new THREE.IcosahedronGeometry(1, detail);
+  // welded so the lumpy canopy shades smoothly (no low-poly facets)
+  let g = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g, 1e-4);
@@ -278,4 +277,61 @@ export function treeGeometry(seed, detail = 2) {
   }
   g.computeVertexNormals();
   return g;
+}
+
+// A canopy lobe at three levels of detail on one set of vertices (one upload, and a farther level is the same lumpy
+// shape, not a new one): near, treeGeometry(seed, 1) (80 triangles); mid, each of the base icosahedron's 20 faces
+// halved along one edge, the halved edges a perfect matching of the faces, so every edge is split on both its faces or
+// neither (40 triangles, no cracks); far, the base icosahedron's 20 faces. mid and far carry userData.sharesWith = near.
+export function treeLevels(seed) {
+  const near = treeGeometry(seed, 1);
+  // the base icosahedron's corners and edge midpoints among the welded vertices: on the unit sphere before the lumps,
+  // so rebuild the welded detail-1 sphere the same way (mergeVertices keeps the same order)
+  const u = new THREE.IcosahedronGeometry(1, 1);
+  u.deleteAttribute('normal');
+  u.deleteAttribute('uv');
+  const up = mergeVertices(u, 1e-4).attributes.position, v = new THREE.Vector3(), w = new THREE.Vector3();
+  const find = (x, y, z) => { let bi = -1, bd = 1e-3; for (let i = 0; i < up.count; i++) { const d = Math.hypot(up.getX(i) - x, up.getY(i) - y, up.getZ(i) - z); if (d < bd) { bd = d; bi = i; } } return bi; };
+  const bp = new THREE.IcosahedronGeometry(1, 0).attributes.position, faces = [];
+  for (let f = 0; f < bp.count / 3; f++) faces.push([0, 1, 2].map((j) => find(bp.getX(f * 3 + j), bp.getY(f * 3 + j), bp.getZ(f * 3 + j))));
+  if (up.count !== near.attributes.position.count || faces.some((f) => f.includes(-1))) return { near, mid: near, far: treeGeometry(seed, 0) };
+  const ek = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
+  const midOf = (a, b) => { v.fromBufferAttribute(up, a); w.fromBufferAttribute(up, b); v.add(w).normalize(); return find(v.x, v.y, v.z); };
+  // each face's neighbours across its edges, and a perfect matching of the faces (backtracking; the dual is a dodecahedron)
+  const byEdge = new Map();
+  faces.forEach((f, i) => [[0, 1], [1, 2], [2, 0]].forEach(([a, b]) => { const k = ek(f[a], f[b]); if (!byEdge.has(k)) byEdge.set(k, []); byEdge.get(k).push(i); }));
+  const mate = new Array(faces.length).fill(-1), split = new Array(faces.length).fill(null);
+  const solve = () => {
+    const i = mate.indexOf(-1);
+    if (i < 0) return true;
+    for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+      const k = ek(faces[i][a], faces[i][b]), j = byEdge.get(k).find((x) => x !== i);
+      if (j == null || mate[j] !== -1) continue;
+      mate[i] = j; mate[j] = i; split[i] = split[j] = k;
+      if (solve()) return true;
+      mate[i] = mate[j] = -1; split[i] = split[j] = null;
+    }
+    return false;
+  };
+  const farI = [], midI = [];
+  const ok = solve();
+  faces.forEach((f, i) => {
+    farI.push(f[0], f[1], f[2]);
+    for (let e = 0; ok && e < 3; e++) {
+      const a = f[e], b = f[(e + 1) % 3], c = f[(e + 2) % 3];
+      if (ek(a, b) !== split[i]) continue;
+      const m = midOf(a, b);
+      if (m >= 0) midI.push(a, m, c, m, b, c);
+    }
+  });
+  const lvl = (idx) => {
+    const h = new THREE.BufferGeometry();
+    h.setAttribute('position', near.attributes.position);
+    h.setAttribute('normal', near.attributes.normal);
+    h.setIndex(idx);
+    h.computeBoundingSphere();
+    h.userData.sharesWith = near;
+    return h;
+  };
+  return { near, mid: midI.length === faces.length * 6 ? lvl(midI) : near, far: lvl(farI) };
 }

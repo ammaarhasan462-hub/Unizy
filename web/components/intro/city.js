@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { atmo } from './atmo';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { canvasTex, leafMaterial, plainMaterial, rng, runGen, treeGeometry, baseBox, groundBox } from './materials';
+import { canvasTex, leafMaterial, plainMaterial, rng, runGen, treeGeometry, treeLevels, baseBox, groundBox } from './materials';
 import { buildBridges } from './bridges';
 
 const V = 4;
@@ -1554,15 +1554,17 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       lod.position.set(tx, 0, tz);
       lod.addLevel(mk(geo, true), 0);
       lod.addLevel(farGeo === 'none' ? new THREE.Object3D() : mk(farGeo, true), farAt);
+      // (render_intro.py counts a level drawn on vertices an earlier level already has as a copy: lodCopy)
+      const shares = (gg) => gg && gg.userData && gg.userData.sharesWith === geo;
+      if (shares(farGeo)) lod.levels[1].object.userData.lodCopy = true;
       if (thin && farGeo !== 'none' && items.length >= thin.keep) { const t = mk(farGeo, true, thin); t.userData.lodCopy = true; lod.addLevel(t, thin.at); }
-      // (render_intro.py counts a level whose geometry an earlier level already draws as a copy: lodCopy)
       const used = new Set([geo, farGeo]);
       (more || []).forEach((m, j) => {
         const own = alt[j] ? alt[j].get(k) : null;
         if (alt[j] && !own) return;
         if (!own && items.length < m.keep) return;
         const t = mk(m.geo, true, own || (m.keep === 1 && m.grow === 1) ? null : m, own);
-        if (!own && used.has(m.geo)) t.userData.lodCopy = true;
+        if (!own && (used.has(m.geo) || shares(m.geo))) t.userData.lodCopy = true;
         used.add(m.geo);
         lod.addLevel(t, m.at);
       });
@@ -1938,12 +1940,12 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     trunk.push([m4.clone(), new THREE.Color('#5a5047')]);
   });
   const bx2 = groundBox();
-  // canopies: 80-triangle lobes near the camera, 36-triangle ones from 400 m (10 to 15 pixels across there), 20-triangle
-  // ones from 650 m (a few pixels across), half of them, larger, from 1100 m, and one blob a tree from 1800 m (where a
-  // tree is about 4 pixels across). Distances are from each 400 m tile's centre
-  const leafFar = treeGeometry(5, 0);
-  inst(treeGeometry(5, 1), leafMaterial('city-leaf'), canopy, true, treeGeometry(5, 'mid'), 400, null,
-    [{ geo: leafFar, at: 650, keep: 1, grow: 1 }, { geo: leafFar, at: 1100, keep: 2, grow: 1.2 }, { geo: leafFar, at: 1800, list: blob }]);
+  // canopies: 80-triangle lobes near the camera, 40-triangle ones from 400 m (10 to 15 pixels across there) and 20-triangle
+  // ones from 650 m (a few pixels across), all three on the same vertices; half of them, larger, from 1100 m; and one
+  // blob a tree from 1800 m (where a tree is about 4 pixels across). Distances are from each 400 m tile's centre
+  const lobe = treeLevels(5);
+  inst(lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.mid, 400, null,
+    [{ geo: lobe.far, at: 650, keep: 1, grow: 1 }, { geo: lobe.far, at: 1100, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy, so not drawn beyond 900 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 900);
 
