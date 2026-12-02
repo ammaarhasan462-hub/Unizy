@@ -156,7 +156,7 @@ export const TRY_HTML = `
       <ul class="th-trust">
         <li><b>Built by a UCL student</b> who wanted the mark scheme too</li>
         <li><b>Your answers stay private.</b> Only you can see them</li>
-        <li><b>Free to start:</b> 1 answer marked with no sign-up, then 3 days free. Pro is £5.99 a month, or £12 for the whole exam season. <a href="#pricing">Pricing</a></li>
+        <li><b>Free to start:</b> 1 answer marked with no sign-up, then 3 days free. Pro is £3.99 a month, or £12 for the whole exam season. <a href="#pricing">Pricing</a></li>
       </ul>
       <p class="th-week" data-week hidden></p>
       <p class="th-week" data-acc hidden></p>

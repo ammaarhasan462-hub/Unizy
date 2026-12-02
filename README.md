@@ -98,6 +98,7 @@ back to the same branch for Cloudflare Pages. The last build log is in `.ci/land
 - **Society codes**: `promo_codes` / `promo_redemptions` + `rpc/redeem_code` (sets `billing.pass_plan = 'exam'` until the code's date). Links: `unizy.uk/join/CODE` (or `?code=` on sign-up) are remembered and applied when the dashboard loads; Account has a "Got a society code?" box. Codes (all until 31 Jan 2027, 300 uses): UCLLAWSOC, UCLEFS, QMLAWSOC, LSEECON, ICMATHSOC, QMECON, UCLADM, LSEPPE, LSEGOV, QMPSYCH, UCLPHIL, ICCHEMSOC, ICMEDED. Uses: `select code, uses from promo_codes`.
 - **Accuracy**: `rpc/accuracy_stats` compares students' reported real marks with the predicted range (within 5 marks); the homepage shows it once 20+ are reported.
 - **Pricing**: homepage line mentions the £12 exam-season pass. SQL: `supabase/sql/free_upgrades.sql`.
+- **Price change (2 Dec 2026)**: monthly Pro is £3.99 (was £5.99). Winter offer until 1 Jan 2027: first month 99p via the Stripe promotion code `WINTER99` (£3 off once), added to the monthly link as `prefilled_promo_code` by `site/assets/pricing.js`; the offer text hides itself after `OFFER_END` (there and in `web/components/Sections.jsx`). Monthly checkout stays off (`"monthly": ""` in the pricing page config) until the new £3.99 payment link exists; then put its URL in that config and add its `plink_` id to `LINKS` in `supabase/functions/stripe-webhook/index.ts` and redeploy the webhook.
 
 ## Retention: weekly plan, Monday email, referrals (Nov 2026)
 No AI credit used by any of this.

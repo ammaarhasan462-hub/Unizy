@@ -120,7 +120,8 @@ export function Pricing() {
                   <h3 className="font-display text-[22px] font-semibold">Pro</h3>
                   <span className="rounded-full bg-linear-to-r from-vio to-blue px-3 py-1 text-white font-mono text-[11px] uppercase tracking-wider">Try 3 days free</span>
                 </div>
-                <p className="mt-3 font-display text-6xl font-bold tracking-tight">£5.99<span className="ml-1 text-[17px] font-medium text-mute">/ month</span></p>
+                <p className="mt-3 font-display text-6xl font-bold tracking-tight">£3.99<span className="ml-1 text-[17px] font-medium text-mute">/ month</span></p>
+                <WinterOffer />
                 <ul className="mt-7 space-y-3 text-[15px] text-ink/85">{pro.map((t) => <li key={t} className="flex gap-3"><Tick />{t}</li>)}</ul>
                 <a href="/pricing" onClick={() => track('lp_price_pro')} className="btn btn-glow mt-8 w-full py-3.5">See Pro</a>
               </SpotCard>
@@ -130,6 +131,16 @@ export function Pricing() {
       </div>
     </section>
   );
+}
+
+// Winter offer (Dec 2026): first month of monthly Pro for 99p until 1 January 2027. Checked in the browser after load
+// (the page is a static export), so it disappears on its own once the offer ends. Keep in step with site/assets/pricing.js.
+const OFFER_END = Date.UTC(2027, 0, 1);
+function WinterOffer() {
+  const [on, setOn] = useState(false);
+  useEffect(() => { setOn(Date.now() < OFFER_END); }, []);
+  if (!on) return null;
+  return <p className="mt-2 text-[15px] font-semibold text-vio">Winter offer: your first month is 99p. Ends 1 January.</p>;
 }
 
 // Society codes: a society gives its members a code (e.g. UCLLAWSOC) for free Pro. Visitors can check it here before they

@@ -164,7 +164,7 @@ HOME = f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta n
 <h2 class="h2 rv d1">Start free.</h2>
 <div class="prices">
 <div class="price rv"><h3>Free</h3><div class="amt">£0</div><ul><li>7 days of Pro free when you sign up</li><li>Then 1 answer marked every week</li><li>Every practice question, every module</li><li>Your marked answers saved</li></ul><a class="btn btn-ghost" href="/signup" data-ev="lp_price_free">Start free</a></div>
-<div class="price pro rv d1"><h3>Pro</h3><div class="amt">£5.99<small> / month</small></div><ul><li>Up to 30 answers marked a day</li><li>Your tutor for every module</li><li>Rewrite and resubmit as often as you like</li><li>Or £39 a year, or £12 for an exam-season pass</li></ul><a class="btn btn-glow" href="/pricing" data-ev="lp_price_pro">See Pro</a></div>
+<div class="price pro rv d1"><h3>Pro</h3><div class="amt">£3.99<small> / month</small></div><ul><li>Up to 30 answers marked a day</li><li>Your tutor for every module</li><li>Rewrite and resubmit as often as you like</li><li>Or £39 a year, or £12 for an exam-season pass</li></ul><a class="btn btn-glow" href="/pricing" data-ev="lp_price_pro">See Pro</a></div>
 </div>
 </div></section>
 

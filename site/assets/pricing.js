@@ -20,12 +20,22 @@
       }).catch(function () { return s; });
   }
   function choice() { var r = document.querySelector('input[name=opt]:checked'); return r ? r.value : 'year'; }
-  var who = null;
+  // Winter offer: first month of monthly Pro for 99p. Runs until midnight at the start of 1 January 2027 (UK time = UTC in winter).
+  // The Stripe promotion code OFFER_CODE takes £3 off the first invoice; its own expiry in Stripe should match OFFER_END.
+  var OFFER_END = Date.UTC(2027, 0, 1), OFFER_CODE = 'WINTER99';
+  var offerOn = Date.now() < OFFER_END;
+  if (offerOn) {
+    var ob = document.getElementById('offer'); if (ob) ob.hidden = false;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-offer]'), function (el) { el.hidden = false; });
+  }
+  var who = null, NOTE = note.textContent;
   function update() {
     var plan = choice(), url = links[plan];
-    var label = { year: 'Get the year pass for £39', monthly: 'Start monthly for £5.99', exam: 'Get the exam pass for £12' }[plan];
+    var label = { year: 'Get the year pass for £39', monthly: offerOn ? 'Start Pro for 99p' : 'Start monthly for £3.99', exam: 'Get the exam pass for £12' }[plan];
+    if (url && plan === 'monthly' && offerOn) url += (url.indexOf('?') >= 0 ? '&' : '?') + 'prefilled_promo_code=' + OFFER_CODE;
     if (!who) { cta.href = '/signup?next=' + encodeURIComponent('/pricing'); cta.textContent = 'Create a free account to get Pro'; cta.removeAttribute('aria-disabled'); return; }
     if (!url) { cta.removeAttribute('href'); cta.setAttribute('aria-disabled', 'true'); cta.textContent = 'Checkout opens very soon'; note.textContent = 'Payments are being switched on. Your free trial works in the meantime.'; return; }
+    note.textContent = NOTE;
     var q = 'client_reference_id=' + encodeURIComponent(who.id) + (who.email ? '&prefilled_email=' + encodeURIComponent(who.email) : '');
     cta.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + q;
     cta.removeAttribute('aria-disabled');
