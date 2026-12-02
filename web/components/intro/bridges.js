@@ -14,7 +14,7 @@ import { plainMaterial, rng } from './materials';
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function buildBridges(list, { mobile = false, water = 0, banks = null, river = [], docks = null, crossings = [], piers = [], seed = 1 } = {}) {
+export function buildBridges(list, { mobile = false, water = 0, banks = null, river = [], docks = null, crossings = [], piers = [], shore = [], seed = 1 } = {}) {
   const P = [], N = [], C = [], I = [];
   const LP = [], LI = [], LC = [];
   const BULB = new THREE.Color(3.2, 2.3, 1.35), CHAIN = new THREE.Color(3.4, 2.9, 2.1), FEST = new THREE.Color(3.0, 2.4, 1.5);
@@ -369,6 +369,36 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
         lampStrip(p0, p1, ch * 0.38, lit);
       }
       if (k.cab[4] && !far) prism(c, u, [[c0 + 1, -cb + 0.4], [c0 + 1 + (c1 - c0) * 0.25, -cb + 0.4], [c0 + 1 + (c1 - c0) * 0.25, cb - 0.4], [c0 + 1, cb - 0.4]], yd + ch, yd + ch + 1.6, g.set(cc));
+      // close up, a narrowboat's roof is lived on: the stove's chimney near the bow with its brass band, solar panels,
+      // pots of plants, a roof box or a stack of logs, the plank and pole, and the tiller at the stern (each a pixel or more within
+      // 480 m (260 m on mobile); at Queen Mary the Regent's Canal runs past the campus)
+      if (kind === 'narrow' && Math.hypot(c[0], c[1]) < (mobile ? 260 : 480)) {
+        const yr = yd + ch, box = (s0, s1, v0, v1, y0, y1, col) => prism(c, u, [[s0, v0], [s1, v0], [s1, v1], [s0, v1]], y0, y1, g.set(col));
+        const sc = c1 - 1.1 - rnd() * 0.8, vc = (rnd() - 0.5) * cb;
+        box(sc - 0.06, sc + 0.06, vc - 0.06, vc + 0.06, yr, yr + 0.62, '#111111');
+        box(sc - 0.075, sc + 0.075, vc - 0.075, vc + 0.075, yr + 0.36, yr + 0.42, '#a88a3c');
+        let s = sc - 1.4;
+        // along the roof from the chimney back towards the stern, a few things in a row
+        for (let j = 0; j < 4 && s > c0 + 1.5; j++) {
+          const what = rnd();
+          if (what < 0.3) { box(s - 1.6, s, -cb + 0.08, cb - 0.08, yr, yr + 0.05, '#1a2233'); s -= 2.1; }
+          else if (what < 0.55) {
+            for (let p = 0; p < 3; p++) { const ps = s - p * 0.45, pv = (rnd() - 0.5) * cb; box(ps - 0.14, ps + 0.14, pv - 0.14, pv + 0.14, yr, yr + 0.22, '#8a4a2c'); box(ps - 0.2, ps + 0.2, pv - 0.2, pv + 0.2, yr + 0.22, yr + 0.5, rnd() < 0.5 ? '#3e5d2a' : '#556b2f'); }
+            s -= 1.6;
+          } else if (what < 0.75) { box(s - 1.3, s, -cb * 0.6, cb * 0.6, yr, yr + 0.4, rnd() < 0.5 ? '#5b4330' : '#2a4a3a'); s -= 1.7; }
+          else if (what < 0.9) {
+            // the plank and the boat pole laid along the roof, as on most narrowboats
+            const pv = (rnd() < 0.5 ? -1 : 1) * cb * 0.55;
+            box(s - 2.6, s, pv - 0.14, pv + 0.14, yr, yr + 0.05, '#7a5a3a');
+            box(s - 2.9, s + 0.2, -pv * 0.6 - 0.03, -pv * 0.6 + 0.03, yr, yr + 0.06, '#9a7a4a');
+            s -= 3.2;
+          } else { box(s - 0.9, s, -cb * 0.5, cb * 0.5, yr, yr + 0.3, '#6b4a2e'); s -= 1.3; }
+        }
+        // the tiller: a dark bar from the stern's rudder post, angled up over the back deck
+        const st = -hl + 0.4;
+        prism(c, u, [[st - 0.05, -0.05], [st + 0.05, -0.05], [st + 0.05, 0.05], [st - 0.05, 0.05]], yd, yd + 0.9, g.set('#151515'));
+        prism(c, u, [[st, -0.03], [st + 1.1, -0.03], [st + 1.1, 0.03], [st, 0.03]], yd + 0.85, yd + 0.92, g.set('#8a6a2a'));
+      }
     }
     return Bb;
   };
@@ -482,6 +512,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       }
     });
 
+    if (shore && shore.length) foreshore();
     // the boats are moored where they really are: at the mapped piers, pontoons, jetties and moorings
     if (piers && piers.length) piersides(bridgeAt, TOP, BOATS, NEAR);
     // river buses and pleasure boats under way, out on the stream along the Thames' centreline
@@ -507,6 +538,57 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
         }
       }
     }
+  }
+
+  // ---------------------------------------------------------------- the foreshore at low tide
+  // From OpenStreetMap (baked as `fs`, see river_foreshore in bake_city.py): the beaches and tidal flats below the
+  // walls (Bankside, Queenhithe, Wapping, the Isle of Dogs), each [kind, ring]: 1 sand, 2 shingle, 3 mud. Each slopes
+  // from the foot of the wall, dry and pale, down under the water at its outer edge, dark and wet, so the waterline
+  // falls where the slope meets the river. Vertex colours, in the same mesh: no new draw call.
+  function foreshore() {
+    const FORE = mobile ? 2200 : 3500;
+    const COLS = { 1: ['#8a7d6a', '#4a4237'], 2: ['#7c766b', '#403c35'], 3: ['#5e5141', '#2e2923'] };
+    const segs = [];
+    banks.forEach((rings) => rings.forEach((r) => { for (let i = 0; i < r.length; i++) segs.push([r[i], r[(i + 1) % r.length]]); }));
+    const bankD = (x, z, R) => {
+      let d = R;
+      for (const [[ax, az], [bx, bz]] of segs) {
+        if (Math.min(ax, bx) > x + d || Math.max(ax, bx) < x - d || Math.min(az, bz) > z + d || Math.max(az, bz) < z - d) continue;
+        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+      }
+      return d;
+    };
+    const cHi = new THREE.Color(), cLo = new THREE.Color(), c = new THREE.Color();
+    shore.forEach(({ k, ring }) => {
+      if (ring.length < 3) return;
+      let cx = 0, cz = 0;
+      ring.forEach(([x, z]) => { cx += x / ring.length; cz += z / ring.length; });
+      if (Math.hypot(cx, cz) > FORE) return;
+      const [hi, lo] = COLS[k] || COLS[1];
+      cHi.set(hi); cLo.set(lo);
+      // how far each point lies out from the wall, and the flat's widest reach: its slope runs over that
+      const ds = ring.map(([x, z]) => bankD(x, z, 80));
+      const reach = Math.max(4, ...ds);
+      let tris = [];
+      try { tris = THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []); } catch { tris = []; }
+      if (!tris.length) return;
+      const vi = ring.map(([x, z], i) => {
+        const t = Math.min(1, ds[i] / reach);
+        // from 1.6 m above the water at the wall's foot to 0.45 m under it at the outer edge
+        const y = water + 1.6 - 2.05 * Math.pow(t, 0.8);
+        // dry and pale high up, wet and dark below the strand line; the tone drifts from one stretch to the next
+        const w = Math.min(1, Math.max(0, (t - 0.25) / 0.55)), n = 0.9 + 0.2 * (Math.sin(x * 0.37 + z * 0.23) * 0.5 + 0.5);
+        c.copy(cHi).lerp(cLo, w).multiplyScalar(n);
+        return push([x, y, z], UP, c);
+      });
+      tris.forEach(([a, b, d]) => {
+        // anticlockwise in (x, z) faces down in three.js' y-up frame: wind each triangle to face up
+        const [xa, za] = ring[a], [xb, zb] = ring[b], [xd, zd] = ring[d];
+        if ((xb - xa) * (zd - za) - (zb - za) * (xd - xa) > 0) I.push(vi[a], vi[d], vi[b]);
+        else I.push(vi[a], vi[b], vi[d]);
+      });
+    });
   }
 
   // ---------------------------------------------------------------- the piers and moorings
@@ -680,6 +762,39 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
             if (Math.abs(va - vb) > 1) {
               prism([cx, cz], u, [[-hl, va], [hl, va], [hl, vb], [-hl, vb]], ya + 2.5, ya + 2.64, canC);
               for (let s = -hl + 0.6; s <= hl - 0.5; s += 5) { const [x, z] = at(s, vb + land * 0.2); xq(x, z, 0.06, 0.06, ya, ya + 2.5, canC); }
+            }
+          }
+        }
+        // Tower Millennium Pier (flag 32): its long glazed roof over the pontoon, a shallow barrel of pale glass on
+        // white ribs and edge beams, lit underneath. Queen Mary, LSE and King's see it from 2 to 3.5 km, so the roof
+        // itself is drawn out to BOATS, its posts and ribs within DETAIL
+        if (fl & 32 && L >= 30 && W >= 5) {
+          const hl = L * 0.42, hw = Math.min(W * 0.42, 6), y0 = PONT + 3.4, rise = Math.min(1.2, hw * 0.22);
+          const glass = new THREE.Color('#a9bcc4'), glassLo = new THREE.Color('#7e939c'), white = new THREE.Color('#e6e4de');
+          // the barrel in four facets across, its edges a little lower than its crown
+          const vs = [-hw, -hw * 0.5, 0, hw * 0.5, hw], ys = vs.map((v) => y0 + rise * (1 - (v / hw) * (v / hw)));
+          for (let k = 0; k < 4; k++) {
+            const A0 = at(-hl, vs[k]), A1 = at(hl, vs[k]), B0 = at(-hl, vs[k + 1]), B1 = at(hl, vs[k + 1]);
+            const c0 = k === 0 || k === 3 ? glassLo : glass;
+            quad([A0[0], ys[k], A0[1]], [A1[0], ys[k], A1[1]], [B1[0], ys[k + 1], B1[1]], [B0[0], ys[k + 1], B0[1]], c0, UP);
+          }
+          // the white edge beams along both sides and across both ends
+          for (const v of [-hw, hw]) {
+            const A0 = at(-hl, v), A1 = at(hl, v), o = [vv[0] * Math.sign(v), 0, vv[1] * Math.sign(v)];
+            quad([A0[0], y0 - 0.45, A0[1]], [A1[0], y0 - 0.45, A1[1]], [A1[0], y0 + 0.02, A1[1]], [A0[0], y0 + 0.02, A0[1]], white, o);
+            // lit underneath: the waiting areas below the glass
+            lampStrip([A0[0] - vv[0] * Math.sign(v) * 0.6, PONT + 0.9, A0[1] - vv[1] * Math.sign(v) * 0.6], [A1[0] - vv[0] * Math.sign(v) * 0.6, PONT + 0.9, A1[1] - vv[1] * Math.sign(v) * 0.6], 1.2, HUT);
+          }
+          for (const s of [-hl, hl]) {
+            const pts = vs.map((v, k) => { const p = at(s, v); return [p[0], ys[k], p[1]]; });
+            for (let k = 0; k < 4; k++) quad([pts[k][0], pts[k][1] - 0.45, pts[k][2]], [pts[k + 1][0], pts[k + 1][1] - 0.45, pts[k + 1][2]], pts[k + 1], pts[k], white, [u[0] * Math.sign(s), 0, u[1] * Math.sign(s)]);
+          }
+          // the posts along both sides, and ribs over the glass, within DETAIL
+          if (detail) for (let s = -hl; s <= hl + 0.01; s += 7.5) {
+            for (const v of [-hw + 0.2, hw - 0.2]) { const [x, z] = at(s, v); xq(x, z, 0.1, 0.1, PONT, y0 - 0.4, white); }
+            for (let k = 0; k < 4; k++) {
+              const a0 = at(s - 0.08, vs[k]), a1 = at(s + 0.08, vs[k]), b0 = at(s - 0.08, vs[k + 1]), b1 = at(s + 0.08, vs[k + 1]);
+              quad([a0[0], ys[k] + 0.03, a0[1]], [a1[0], ys[k] + 0.03, a1[1]], [b1[0], ys[k + 1] + 0.03, b1[1]], [b0[0], ys[k + 1] + 0.03, b0[1]], white, UP);
             }
           }
         }

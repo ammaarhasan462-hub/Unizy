@@ -1520,19 +1520,30 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // 'none': nothing drawn from there
   // farGeo: a cheaper geometry from farAt metres; thin: from thin.at metres, only every thin.keep-th instance, grown by
   // thin.grow (tree canopies: a far tree's lobes merge into a couple of pixels, so half of them, larger, read the same)
-  const inst = (geo, mat, list, cast = true, farGeo = null, farAt = 650, thin = null) => {
+  // more: further levels, each { geo, at } with either thin's keep and grow, or its own list (tiled the same way: a far
+  // tree's single blob in place of its lobes)
+  const inst = (geo, mat, list, cast = true, farGeo = null, farAt = 650, thin = null, more = null) => {
     if (!list.length) return null;
-    const by = new Map();
     const pos = new THREE.Vector3();
-    list.forEach((it) => { pos.setFromMatrixPosition(it[0]); const k = tileOf(pos.x, pos.z); if (!by.has(k)) by.set(k, []); by.get(k).push(it); });
+    const tiled = (l) => { const m = new Map(); l.forEach((it) => { pos.setFromMatrixPosition(it[0]); const k = tileOf(pos.x, pos.z); if (!m.has(k)) m.set(k, []); m.get(k).push(it); }); return m; };
+    const by = tiled(list), alt = (more || []).map((m) => (m.list ? tiled(m.list) : null));
     by.forEach((items, k) => {
       const [tx, tz] = tileC(k);
-      const mk = (g, off, sub = null) => {
-        const its = sub ? items.filter((_, i) => i % sub.keep === 0).map(([mm, c]) => [mm.clone().scale(new THREE.Vector3(sub.grow, sub.grow, sub.grow)), c]) : items;
-        const im = new THREE.InstancedMesh(g, mat, its.length);
-        its.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); if (c) im.setColorAt(i, c); });
-        im.instanceMatrix.needsUpdate = true;
-        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      // levels drawing every item (the full list) share one set of instance matrices and colours: one upload
+      let full = null;
+      const mk = (g, off, sub = null, own = null) => {
+        const its = own || (sub ? items.filter((_, i) => i % sub.keep === 0).map(([mm, c]) => [mm.clone().scale(new THREE.Vector3(sub.grow, sub.grow, sub.grow)), c]) : items);
+        let im;
+        if (!own && !sub && full) {
+          im = new THREE.InstancedMesh(g, mat, 0);
+          im.count = its.length; im.instanceMatrix = full.instanceMatrix; im.instanceColor = full.instanceColor;
+        } else {
+          im = new THREE.InstancedMesh(g, mat, its.length);
+          its.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); if (c) im.setColorAt(i, c); });
+          im.instanceMatrix.needsUpdate = true;
+          if (im.instanceColor) im.instanceColor.needsUpdate = true;
+          if (!own && !sub) full = im;
+        }
         if (off) im.position.set(-tx, 0, -tz);
         im.computeBoundingSphere();
         im.castShadow = cast && near(k); im.receiveShadow = true;
@@ -1544,6 +1555,17 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       lod.addLevel(mk(geo, true), 0);
       lod.addLevel(farGeo === 'none' ? new THREE.Object3D() : mk(farGeo, true), farAt);
       if (thin && farGeo !== 'none' && items.length >= thin.keep) { const t = mk(farGeo, true, thin); t.userData.lodCopy = true; lod.addLevel(t, thin.at); }
+      // (render_intro.py counts a level whose geometry an earlier level already draws as a copy: lodCopy)
+      const used = new Set([geo, farGeo]);
+      (more || []).forEach((m, j) => {
+        const own = alt[j] ? alt[j].get(k) : null;
+        if (alt[j] && !own) return;
+        if (!own && items.length < m.keep) return;
+        const t = mk(m.geo, true, own || (m.keep === 1 && m.grow === 1) ? null : m, own);
+        if (!own && used.has(m.geo)) t.userData.lodCopy = true;
+        used.add(m.geo);
+        lod.addLevel(t, m.at);
+      });
       group.add(lod);
     });
     return true;
@@ -1819,7 +1841,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // the bridges over it
   // and, with the river lowered, its granite walls, the Embankment's lamps and festoons, and the boats on it
   if ((data.bg && data.bg.length) || low || docks.length) {
-    try { group.add(buildBridges(data.bg || [], { mobile, water: low ? WL : 0, banks: low ? rv : null, river: (data.river || []).map(dec), docks: [...docks, ...outer], crossings: docks.length ? [...roads.map((rd) => ({ pts: rd.pts, w: rd.w, rail: false })), ...(data.rl || []).map((f) => ({ pts: dec(f), w: 7, rail: true }))] : [], piers: low ? data.pr || [] : [], seed: site === 'ucl' ? 11 : site.length * 7 }).group); } catch (e) { console.error(e); }
+    try { group.add(buildBridges(data.bg || [], { mobile, water: low ? WL : 0, banks: low ? rv : null, river: (data.river || []).map(dec), docks: [...docks, ...outer], crossings: docks.length ? [...roads.map((rd) => ({ pts: rd.pts, w: rd.w, rail: false })), ...(data.rl || []).map((f) => ({ pts: dec(f), w: 7, rail: true }))] : [], piers: low ? data.pr || [] : [], shore: low ? (data.fs || []).map(([k, ...f]) => ({ k, ring: dec(f) })) : [], seed: site === 'ucl' ? 11 : site.length * 7 }).group); } catch (e) { console.error(e); }
   }
 
   yield;
@@ -1897,21 +1919,31 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   });
   yield;
   const leafCols = ['#4f6b35', '#5d7a3c', '#46602f', '#6b7f43', '#55703a', '#7a8a48', '#8a7f3c'];
-  const canopy = [], trunk = [];
+  const canopy = [], trunk = [], blob = [];
   trees.forEach(([x, z, h, cr]) => {
     const lobes = 5 + Math.floor(r() * 3);
+    let col = null;
     for (let i = 0; i < lobes; i++) {
       const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * cr * 0.62;
       const s = cr * (0.42 + r() * 0.2);
       m4.compose(new THREE.Vector3(x + Math.cos(a) * rad, h - cr * 0.6 + (r() - 0.35) * cr * 0.75, z + Math.sin(a) * rad), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3)), new THREE.Vector3(s, s, s));
-      canopy.push([m4.clone(), new THREE.Color(leafCols[Math.floor(r() * leafCols.length)]).multiplyScalar(0.85 + r() * 0.3)]);
+      const c = new THREE.Color(leafCols[Math.floor(r() * leafCols.length)]).multiplyScalar(0.85 + r() * 0.3);
+      canopy.push([m4.clone(), c]);
+      col = col || c;
     }
+    // far off (a few pixels across) the whole canopy as one blob, as wide as its lobes spread and a little flattened
+    m4.compose(new THREE.Vector3(x, h - cr * 0.55, z), q0, new THREE.Vector3(cr * 0.98, cr * 0.85, cr * 0.98));
+    blob.push([m4.clone(), col]);
     m4.compose(new THREE.Vector3(x, 0, z), q0, new THREE.Vector3(0.45, h - cr * 0.8, 0.45));
     trunk.push([m4.clone(), new THREE.Color('#5a5047')]);
   });
   const bx2 = groundBox();
-  // canopies: 80-triangle lobes near the camera, 20-triangle lobes beyond 650 m (a few pixels across from there)
-  inst(treeGeometry(5, 1), leafMaterial('city-leaf'), canopy, true, treeGeometry(5, 0), 650, { at: 1100, keep: 2, grow: 1.2 });
+  // canopies: 80-triangle lobes near the camera, 36-triangle ones from 400 m (10 to 15 pixels across there), 20-triangle
+  // ones from 650 m (a few pixels across), half of them, larger, from 1100 m, and one blob a tree from 1800 m (where a
+  // tree is about 4 pixels across). Distances are from each 400 m tile's centre
+  const leafFar = treeGeometry(5, 0);
+  inst(treeGeometry(5, 1), leafMaterial('city-leaf'), canopy, true, treeGeometry(5, 'mid'), 400, null,
+    [{ geo: leafFar, at: 650, keep: 1, grow: 1 }, { geo: leafFar, at: 1100, keep: 2, grow: 1.2 }, { geo: leafFar, at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy, so not drawn beyond 900 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 900);
 

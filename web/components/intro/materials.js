@@ -263,8 +263,9 @@ export function leafMaterial(key, color) {
 }
 
 export function treeGeometry(seed, detail = 2) {
-  // welded so the lumpy canopy shades smoothly (no low-poly facets)
-  let g = new THREE.IcosahedronGeometry(1, detail);
+  // welded so the lumpy canopy shades smoothly (no low-poly facets). detail 'mid': a 6 x 4 sphere, 36 triangles, between
+  // the icosahedron's 80 (detail 1) and 20 (detail 0), for lobes 10 to 15 pixels across
+  let g = detail === 'mid' ? new THREE.SphereGeometry(1, 6, 4) : new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g, 1e-4);
