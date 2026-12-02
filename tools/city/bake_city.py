@@ -515,7 +515,8 @@ def river_piers(fr, water):
         ...]: the smallest rectangle round its points over the water, the nearest point of the bank (where the brow
         lands), and its outline (anticlockwise);
       a line (flags & 1): [flags, x0, z0, x1, z1, ...]: a pier mapped as a line, or a line of moorings along a bank.
-    flags: 1 a line, 2 floating, 4 moorings (houseboats), 8 a passenger pier (the river buses), 16 no mooring"""
+    flags: 1 a line, 2 floating, 4 moorings (houseboats), 8 a passenger pier (the river buses), 16 no mooring,
+    32 Tower Millennium Pier (its glazed roof, bridges.js)"""
     try:
         sk = load_seq('skyline')
     except FileNotFoundError:
@@ -584,10 +585,21 @@ def river_piers(fr, water):
             if len(wp) * 10 < len(pts) * 3 or len(wp) < 3:
                 continue
             mx, mz, ang, L, W = min_rect(wp)
+            if W > 40 and len(wp) >= 4 and nm and mm == 'pier':
+                # a named pier whose outline takes in its access bridge (Tower Millennium Pier, the London Eye's
+                # Waterloo Pier, Wapping Pier: a T): the pontoon is the points within 15 m of the outline's longest side
+                i = max(range(len(pts)), key=lambda j: math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]))
+                (ax, az), (bx, bz) = pts[i - 1], pts[i]
+                el_ = math.hypot(bx - ax, bz - az) or 1.0
+                near_ = [p for p in wp if abs((p[0] - ax) * (bz - az) - (p[1] - az) * (bx - ax)) / el_ <= 15]
+                if len(near_) >= 3:
+                    mx, mz, ang, L, W = min_rect(near_)
             if L < 4 or W < 1.5 or W > 40 or L > 400:
                 continue
             if mm == 'pier' and 'Pier' in nm and L * 2 + W * 2 >= 70 and 'Jetty' not in nm:
                 fl |= 8
+            if nm == 'Tower Millennium Pier':
+                fl |= 32
             key = (0, round(mx / 3), round(mz / 3))
             if key in seen:
                 continue
@@ -599,6 +611,53 @@ def river_piers(fr, water):
             if area(ring) < 0:
                 ring = ring[::-1]
             out.append([fl, q(mx), q(mz), int(round(ang * 1000)), q(L), q(W), q(bp[0]), q(bp[1])] + flat(ring))
+    return out
+
+
+FORE_R = 4000.0  # metres from the site: the foreshore beyond is under a pixel wide
+
+
+def foreshore_kind(t):
+    """the Thames' foreshore as mapped (natural=beach|shingle|sand|mud, wetland=tidalflat): 1 sand, 2 shingle or
+    gravel, 3 mud; 0 not foreshore"""
+    n, w, s = t.get('natural'), t.get('wetland'), t.get('surface', '')
+    if n not in ('beach', 'shingle', 'sand', 'mud', 'shoal', 'wetland') or (n == 'wetland' and w != 'tidalflat'):
+        return 0
+    if n == 'mud' or s == 'mud':
+        return 3
+    if n == 'shingle' or s in ('gravel', 'shingle', 'pebblestone', 'pebbles', 'stones', 'fine_gravel'):
+        return 2
+    return 1
+
+
+def river_foreshore(els, fr, water):
+    """the beaches and tidal flats below the river walls (Bankside, Queenhithe, the Isle of Dogs), from the site's own
+    extract, where they lie on the mapped river: [kind, x0, z0, x1, z1, ...] (decimetres, anticlockwise)"""
+    boxes = [(min(x for x, _ in o), max(x for x, _ in o), min(z for _, z in o), max(z for _, z in o), o, hs) for o, hs in water]
+
+    def wet(x, z):
+        return any(x0 <= x <= x1 and z0 <= z <= z1 and pip(x, z, o) and not any(pip(x, z, hh) for hh in hs) for x0, x1, z0, z1, o, hs in boxes)
+
+    out, seen = [], set()
+    for el in els:
+        t = el.get('tags', {})
+        k = foreshore_kind(t)
+        if not k or el['type'] == 'node' or 'building' in t:
+            continue
+        for o, _ in rings_of(el, fr):
+            ring = clean_ring(o, 0.4)
+            if not ring or abs(area(ring)) < 20:
+                continue
+            cx, cz = centroid(ring)
+            if math.hypot(cx, cz) > FORE_R or (round(cx), round(cz)) in seen:
+                continue
+            # on the river as mapped: a park's sandpit is not, nor a beach beside a pond
+            if sum(1 for p in ring if wet(*p)) * 2 < len(ring) and not wet(cx, cz):
+                continue
+            seen.add((round(cx), round(cz)))
+            if area(ring) < 0:
+                ring = ring[::-1]
+            out.append([k] + flat(ring))
     return out
 
 
@@ -1465,19 +1524,20 @@ def bake(site):
     bridges, bnames = river_bridges(site, fr, water)
     odocks = outer_docks(fr)
     piers = river_piers(fr, water)
+    shore = river_foreshore(els, fr, water)
     water = thin_far(water)
     data = {
         'v': 1, 'site': site, 'attribution': '© OpenStreetMap contributors', 'licence': 'ODbL',
         'frame': {'lat0': fr.lat0, 'lon0': fr.lon0, 'rot': fr.rot, 'dx': fr.dx, 'dz': fr.dz},
         'landmarks': landmarks, 'b': out_b, 'e': ''.join(str(e) for e in eras), 'ef': ef, 'r': roads, 'a': areas, 'rl': rails, 't': trees, 'sf': sf, 'sky': sky, 'river': river,
         'rv': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in water], 'bg': bridges, 'dk': docks,
-        'od': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in odocks], 'pr': piers,
+        'od': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in odocks], 'pr': piers, 'fs': shore,
     }
     p = os.path.join(OUT, f'{site}.json')
     with open(p, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
     rep = {'site': site, 'buildings': len(out_b), 'heights': stats, 'styles': style_n, 'roads': len(roads), 'areas': len(areas), 'rails': len(rails),
-           'trees': len(trees) // 3, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers),'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
+           'trees': len(trees) // 3, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
     print(json.dumps(rep, indent=1))
     return rep
 
