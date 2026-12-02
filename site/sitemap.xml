@@ -16,6 +16,8 @@
   <url><loc>https://unizy.uk/modules/AC102</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://unizy.uk/modules/AMER0038</loc><lastmod>2026-11-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/AMER0039</loc><lastmod>2026-11-23</lastmod></url>
+  <url><loc>https://unizy.uk/modules/AMER0050</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/AMER0074</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/ANAT0001</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://unizy.uk/modules/BARC0001</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/BDS4008</loc><lastmod>2026-11-24</lastmod></url>
@@ -31,6 +33,7 @@
   <url><loc>https://unizy.uk/modules/BIO116</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/BIO161</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/BIOC0001</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://unizy.uk/modules/BIOE40001</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/BIOE40002</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://unizy.uk/modules/BIOE40003</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://unizy.uk/modules/BIOE40004</loc><lastmod>2026-11-30</lastmod></url>
@@ -204,6 +207,9 @@
   <url><loc>https://unizy.uk/modules/GBSH0060</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/GBSH0061</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/GEOG0015</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/GEOL0024</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/GEOL0027</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/GEOL0070</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/GMD51A1</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/GMD51B3</loc><lastmod>2026-11-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/GMD51C1</loc><lastmod>2026-11-27</lastmod></url>
@@ -314,6 +320,7 @@
   <url><loc>https://unizy.uk/modules/LAWS0002</loc><lastmod>2026-11-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/LAWS0006</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/LAWS0007</loc><lastmod>2026-11-23</lastmod></url>
+  <url><loc>https://unizy.uk/modules/LAWS0008</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/LIFE40001</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://unizy.uk/modules/LIFE40006</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://unizy.uk/modules/MA100</loc><lastmod>2026-11-11</lastmod></url>
@@ -370,6 +377,7 @@
   <url><loc>https://unizy.uk/modules/MBBS0087</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/MBBS0088</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/MBBS0089</loc><lastmod>2026-11-24</lastmod></url>
+  <url><loc>https://unizy.uk/modules/MECH0026</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/MECH40003</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://unizy.uk/modules/MED41A1</loc><lastmod>2026-11-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/MED41B3</loc><lastmod>2026-11-23</lastmod></url>
@@ -494,6 +502,8 @@
   <url><loc>https://unizy.uk/modules/PHAS0002</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAS0010</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAY0077</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHAY0078</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHAY0082</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHIL0001</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHIL0002</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHIL0003</loc><lastmod>2026-11-24</lastmod></url>
