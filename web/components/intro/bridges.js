@@ -547,7 +547,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
   // falls where the slope meets the river. Vertex colours, in the same mesh: no new draw call.
   function foreshore() {
     const FORE = mobile ? 2200 : 3500;
-    const COLS = { 1: ['#8a7d6a', '#4a4237'], 2: ['#7c766b', '#403c35'], 3: ['#5e5141', '#2e2923'] };
+    const COLS = { 1: ['#a8987c', '#585044'], 2: ['#958d7e', '#4c473f'], 3: ['#6e604c', '#38322a'] };
     const segs = [];
     banks.forEach((rings) => rings.forEach((r) => { for (let i = 0; i < r.length; i++) segs.push([r[i], r[(i + 1) % r.length]]); }));
     const bankD = (x, z, R) => {
@@ -770,7 +770,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
         // itself is drawn out to BOATS, its posts and ribs within DETAIL
         if (fl & 32 && L >= 30 && W >= 5) {
           const hl = L * 0.42, hw = Math.min(W * 0.42, 6), y0 = PONT + 3.4, rise = Math.min(1.2, hw * 0.22);
-          const glass = new THREE.Color('#a9bcc4'), glassLo = new THREE.Color('#7e939c'), white = new THREE.Color('#e6e4de');
+          const glass = new THREE.Color('#c4d3d9'), glassLo = new THREE.Color('#97aab2'), white = new THREE.Color('#e6e4de');
           // the barrel in four facets across, its edges a little lower than its crown
           const vs = [-hw, -hw * 0.5, 0, hw * 0.5, hw], ys = vs.map((v) => y0 + rise * (1 - (v / hw) * (v / hw)));
           for (let k = 0; k < 4; k++) {
