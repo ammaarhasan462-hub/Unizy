@@ -21,10 +21,10 @@
  "areas": 1267,
  "rails": 404,
  "trees": 3819,
- "shop_points": 5034,
+ "shop_points": 5033,
  "shopfronts": [
-  2298,
-  1577,
+  2299,
+  1576,
   499,
   387,
   220
@@ -395,7 +395,7 @@
  },
  "roads": 12658,
  "areas": 4333,
- "rails": 286,
+ "rails": 287,
  "trees": 2485,
  "shop_points": 1124,
  "shopfronts": [
@@ -469,7 +469,7 @@
    -2743.8
   ]
  },
- "bytes": 2458802,
+ "bytes": 2458815,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -502,43 +502,43 @@
   "church": 156,
   "glass": 988,
   "concrete": 1071,
-  "stock": 7109,
-  "stone": 1341,
+  "stock": 7110,
+  "stone": 1342,
   "redbrick": 1377,
-  "stucco": 1105,
+  "stucco": 1103,
   "shed": 398
  },
  "roads": 22409,
- "areas": 2122,
- "rails": 366,
+ "areas": 2123,
+ "rails": 371,
  "trees": 6275,
  "shop_points": 4984,
  "shopfronts": [
   1682,
   1607,
-  593,
+  594,
   410,
   203
  ],
  "eras": [
-  3975,
-  6322,
+  4004,
+  6294,
   1588,
   792,
-  868
+  867
  ],
  "era_by": {
-  "own": 1157,
+  "own": 1209,
   "street": 2738,
   "neighbours": 456,
-  "type": 7470
+  "type": 7418
  },
  "fronts": [
-  4799,
+  4798,
   404,
-  3300
+  3301
  ],
- "shopfront_fill": 463,
+ "shopfront_fill": 465,
  "skyline": 1487,
  "river_polys": 10,
  "docks": 1,
@@ -582,7 +582,7 @@
    2509.8
   ]
  },
- "bytes": 3085178,
+ "bytes": 3085423,
  "anchor": [
   "Old Building",
   51.51432,
@@ -675,43 +675,43 @@
   "church": 283,
   "glass": 1062,
   "concrete": 1114,
-  "stock": 6630,
+  "stock": 6629,
   "stucco": 1134,
   "redbrick": 1359,
-  "stone": 1450,
+  "stone": 1451,
   "shed": 394
  },
  "roads": 21325,
- "areas": 1971,
- "rails": 425,
+ "areas": 1972,
+ "rails": 430,
  "trees": 6489,
  "shop_points": 4984,
  "shopfronts": [
   1575,
   1555,
-  573,
+  574,
   389,
   201
  ],
  "eras": [
-  4213,
-  5916,
+  4242,
+  5888,
   1540,
   864,
-  893
+  892
  ],
  "era_by": {
-  "own": 1259,
+  "own": 1311,
   "street": 2544,
   "neighbours": 548,
-  "type": 7136
+  "type": 7084
  },
  "fronts": [
-  4364,
+  4363,
   355,
-  3112
+  3113
  ],
- "shopfront_fill": 441,
+ "shopfront_fill": 443,
  "skyline": 1444,
  "river_polys": 10,
  "docks": 0,
@@ -755,7 +755,7 @@
    2476.0
   ]
  },
- "bytes": 3025514,
+ "bytes": 3025745,
  "anchor": [
   "King's Building",
   51.51153,
