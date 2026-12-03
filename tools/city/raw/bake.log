@@ -21,7 +21,7 @@
  "areas": 1267,
  "rails": 404,
  "trees": 3819,
- "shop_points": 5033,
+ "shop_points": 5034,
  "shopfronts": [
   2299,
   1576,
@@ -54,10 +54,11 @@
  "outer_docks": 24,
  "piers": 38,
  "foreshore": [
-  0,
+  18,
   0,
   0
  ],
+ "lock_gates": 0,
  "river_pts": 1941,
  "bridges": [
   "Waterloo Bridge",
@@ -90,7 +91,7 @@
    2634.4
   ]
  },
- "bytes": 2744708,
+ "bytes": 2750336,
  "wilkins": {
   "x": [
    -71.1,
@@ -233,10 +234,11 @@
  "outer_docks": 6,
  "piers": 105,
  "foreshore": [
-  0,
+  28,
   0,
   0
  ],
+ "lock_gates": 0,
  "river_pts": 1971,
  "bridges": [
   "Chelsea Bridge",
@@ -274,7 +276,7 @@
    6692.8
   ]
  },
- "bytes": 2318994,
+ "bytes": 2332377,
  "anchor": [
   "Queen's Tower",
   51.498354,
@@ -394,10 +396,10 @@
   "shed": 507
  },
  "roads": 12658,
- "areas": 4333,
+ "areas": 4341,
  "rails": 287,
  "trees": 2485,
- "shop_points": 1124,
+ "shop_points": 1125,
  "shopfronts": [
   626,
   314,
@@ -430,10 +432,11 @@
  "outer_docks": 27,
  "piers": 59,
  "foreshore": [
-  5,
-  1,
-  3
+  27,
+  2,
+  16
  ],
+ "lock_gates": 16,
  "river_pts": 1539,
  "bridges": [
   "Stratford Walk",
@@ -469,7 +472,7 @@
    -2743.8
   ]
  },
- "bytes": 2458815,
+ "bytes": 2480593,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -501,42 +504,42 @@
  "styles": {
   "church": 156,
   "glass": 988,
-  "concrete": 1071,
-  "stock": 7110,
+  "concrete": 1070,
+  "stock": 7111,
   "stone": 1342,
   "redbrick": 1377,
   "stucco": 1103,
   "shed": 398
  },
- "roads": 22409,
+ "roads": 22412,
  "areas": 2123,
  "rails": 371,
  "trees": 6275,
- "shop_points": 4984,
+ "shop_points": 4986,
  "shopfronts": [
   1682,
-  1607,
+  1608,
   594,
   410,
   203
  ],
  "eras": [
-  4004,
+  4005,
   6294,
   1588,
   792,
-  867
+  866
  ],
  "era_by": {
   "own": 1209,
-  "street": 2738,
+  "street": 2737,
   "neighbours": 456,
-  "type": 7418
+  "type": 7419
  },
  "fronts": [
-  4798,
+  4797,
   404,
-  3301
+  3302
  ],
  "shopfront_fill": 465,
  "skyline": 1487,
@@ -545,10 +548,11 @@
  "outer_docks": 21,
  "piers": 57,
  "foreshore": [
-  14,
-  0,
+  28,
+  1,
   0
  ],
+ "lock_gates": 0,
  "river_pts": 1829,
  "bridges": [
   "Blackfriars Bridge",
@@ -582,7 +586,7 @@
    2509.8
   ]
  },
- "bytes": 3085423,
+ "bytes": 3094315,
  "anchor": [
   "Old Building",
   51.51432,
@@ -685,10 +689,10 @@
  "areas": 1972,
  "rails": 430,
  "trees": 6489,
- "shop_points": 4984,
+ "shop_points": 4986,
  "shopfronts": [
   1575,
-  1555,
+  1556,
   574,
   389,
   201
@@ -707,9 +711,9 @@
   "type": 7084
  },
  "fronts": [
-  4363,
+  4362,
   355,
-  3113
+  3114
  ],
  "shopfront_fill": 443,
  "skyline": 1444,
@@ -718,10 +722,11 @@
  "outer_docks": 21,
  "piers": 57,
  "foreshore": [
-  14,
-  0,
+  30,
+  1,
   0
  ],
+ "lock_gates": 0,
  "river_pts": 1838,
  "bridges": [
   "Blackfriars Bridge",
@@ -755,7 +760,7 @@
    2476.0
   ]
  },
- "bytes": 3025745,
+ "bytes": 3034586,
  "anchor": [
   "King's Building",
   51.51153,
