@@ -139,7 +139,8 @@ export function mergeStatic(src) {
 }
 
 // a furnished interior's static parts (panels, mouldings, shelves, desks, frames, lamp shades, gilt...) merged in place
-// into one mesh per material: hundreds of small draw calls become tens. Left alone: instanced meshes, anything with
+// into one mesh per material (and layer): hundreds of small draw calls become tens. Run again once the upgrade has
+// given the parts it picked out their own materials (engine.js), it merges those too. Left alone: instanced meshes, anything with
 // children, hidden or transparent parts, shader materials, and every object in `skip` with all below it (the parts
 // that move, or that are swapped out once the photo-scanned furniture loads), and materials in `skipKeys` (parts the
 // upgrade later tells apart by their own geometry). Materials keep their keys, so the
@@ -159,10 +160,11 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
     if (m.userData && skipKeys.includes(m.userData.key)) return;
     for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return;
     const g = o.geometry;
-    if (!g || !g.attributes.position || g.groups.length > 1 || Object.keys(g.morphAttributes).length) return;
+    // (a box's or cylinder's face groups only matter to an array of materials, which is left alone above)
+    if (!g || !g.attributes.position || Object.keys(g.morphAttributes).length) return;
     if (Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) return;
     const sig = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return k + a.itemSize + a.array.constructor.name + a.normalized; }).join(',');
-    const key = [m.uuid, sig, o.castShadow, o.receiveShadow, o.frustumCulled].join('|');
+    const key = [m.uuid, sig, o.castShadow, o.receiveShadow, o.frustumCulled, o.layers.mask].join('|');
     if (!by.has(key)) by.set(key, { m, list: [] });
     by.get(key).list.push(o);
   });
@@ -172,6 +174,7 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
     if (list.length < 2) continue;
     const geos = list.map((o) => {
       const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone().setIndex([...Array(o.geometry.attributes.position.count).keys()]);
+      g.clearGroups();
       mw.multiplyMatrices(inv, o.matrixWorld);
       g.applyMatrix4(mw);
       // a mirrored part keeps its faces the right way round
@@ -184,6 +187,7 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
     if (!mg) continue;
     const mesh = new THREE.Mesh(mg, m);
     mesh.castShadow = list[0].castShadow; mesh.receiveShadow = list[0].receiveShadow; mesh.frustumCulled = list[0].frustumCulled;
+    mesh.layers.mask = list[0].layers.mask;
     root.add(mesh);
     list.forEach((o) => o.parent.remove(o));
     saved += list.length - 1;

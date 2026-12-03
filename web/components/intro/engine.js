@@ -188,9 +188,10 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   // the interior's static parts as one mesh per material: tens of draw calls in the close-ups, not hundreds. The parts
   // that move (the watch's and clocks' hands) or get swapped for photo-scanned furniture (everything in furn) stay apart,
   // and so do the reading room's wood parts, which the upgrade picks out by their box sizes.
+  let keepApart = [];
   const mergeCampus = () => {
     try {
-      const keepApart = [];
+      keepApart = [];
       const walk = (v, d, out = keepApart) => {
         if (!v || typeof v !== 'object' || d > 4) return;
         if (v.isObject3D) { out.push(v); return; }
@@ -234,6 +235,9 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
         if (res) {
           intEnv = res.env;
           nearOnly(res.added || []);
+          // the parts the upgrade picked out by their own shapes (UCL's shelves, cases and rails in rl-wood) now have
+          // their materials: merge them too (about 125 draw calls fewer while the room's shell is drawn, within 300 m)
+          try { mergeInterior(ucl.lib, keepApart.concat(res.added || [])); } catch (e) { console.error(e); }
           // their textures go up now, not on the first frame they are drawn (within NEAR_R, mid-flight)
           (res.added || []).forEach((o) => o.traverse((c) => (c.material ? [].concat(c.material) : []).forEach((m) => ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap'].forEach((k) => { if (m[k] && m[k].isTexture) try { renderer.initTexture(m[k]); } catch (e) { /* ignore */ } }))));
           // the reading room reflects the photographed interior; set per material, so the scene's environment

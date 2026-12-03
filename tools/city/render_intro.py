@@ -2,7 +2,8 @@
 Usage: [UNI=imperial] [SHOTS=dir] [PROGS=1] [TRIS=1] python3 tools/city/render_intro.py desktop|mobile 0.25,0.36,0.56  -> /tmp/shots/in-*.png
 Also prints the lag numbers for each frame (compare before and after; software rendering is slow, so only the change counts):
   intro starts (s: the clouds, right after the pick), engine up (s: the city built and shown), shader programs, city vertices (a far LOD copy that shares its near mesh's vertices counts once), and per frame: ms between frames, draw calls and triangles per frame, and GPU ms per frame where the GPU has a timer query (not under swiftshader).
-TRIS=1 also lists each frame's triangles and draw calls by material key (and THREE.LOD level, L0 nearest)."""
+TRIS=1 also lists each frame's triangles and draw calls by material key (and THREE.LOD level, L0 nearest): the 14 with the most
+triangles, then the 8 with the most draw calls among the rest."""
 import http.server, socketserver, threading, sys, time, os
 from playwright.sync_api import sync_playwright
 SITE=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
@@ -74,7 +75,7 @@ with sync_playwright() as p:
         o.onAfterRender = function (...x) { const e = m.get(key) || [0, 0]; e[0] += r.info.render.triangles - t0; e[1] += r.info.render.calls - c0; m.set(key, e); return a.apply(this, x); };
         hooked.push([o, b, a]); });
       requestAnimationFrame(() => { m.clear(); requestAnimationFrame(() => { hooked.forEach(([o, b, a]) => { o.onBeforeRender = b; o.onAfterRender = a; });
-        res([...m.entries()].map(([k, [t, n]]) => [k, t, n]).filter((e) => e[1] > 0).sort((p, q) => q[1] - p[1]).slice(0, 14)); }); }); })"""
+        res([...m.entries()].map(([k, [t, n]]) => [k, t, n]).filter((e) => e[2] > 0).sort((p, q) => q[1] - p[1])); }); }); })"""
     print("gpu timer %s" % ("yes" if pg.evaluate("!!window.__smgIntro.debug.renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2')") else "n/a (no EXT_disjoint_timer_query_webgl2: software rendering)"))
     pg.wait_for_timeout(3000)
     for v in ps:
@@ -90,8 +91,12 @@ with sync_playwright() as p:
         print("lag at %s: %.0f ms a frame, %d draw calls, %.4fM triangles%s" % (v, ms, calls, tris / 1e6, "" if gpu is None else ", gpu %.2f ms" % gpu), flush=True)
         # TRIS=1: one frame's triangles and draw calls by material key (and the level of a THREE.LOD it is drawn at)
         if os.environ.get("TRIS"):
-            for k, t, n in pg.evaluate(TRIS):
+            rows = pg.evaluate(TRIS)
+            for k, t, n in rows[:14]:
                 print("  tris %8.4fM %4d draws  %s" % (t / 1e6, n, k))
+            # and the most draw calls among the rest
+            for k, t, n in sorted(rows[14:], key=lambda r: -r[2])[:8]:
+                print("  draws %4d (%7.4fM tris)  %s" % (n, t / 1e6, k))
     # optional close-ups from fixed cameras (CAMS="x,y,z,lx,ly,lz;..." in the intro's metres, lit as at CAMP, default 0.47)
     for i, cam in enumerate([c for c in os.environ.get("CAMS", "").split(";") if c.strip()]):
         x, y, z, lx, ly, lz = [float(v) for v in cam.split(",")]

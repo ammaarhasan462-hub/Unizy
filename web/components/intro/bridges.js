@@ -14,7 +14,7 @@ import { plainMaterial, rng } from './materials';
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function buildBridges(list, { mobile = false, water = 0, banks = null, river = [], docks = null, crossings = [], piers = [], shore = [], seed = 1 } = {}) {
+export function buildBridges(list, { mobile = false, water = 0, banks = null, river = [], docks = null, crossings = [], piers = [], shore = [], locks = [], seed = 1 } = {}) {
   const P = [], N = [], C = [], I = [];
   const LP = [], LI = [], LC = [];
   const BULB = new THREE.Color(3.2, 2.3, 1.35), CHAIN = new THREE.Color(3.4, 2.9, 2.1), FEST = new THREE.Color(3.0, 2.4, 1.5);
@@ -826,6 +826,11 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     const brick = new THREE.Color('#735a48'), stone = new THREE.Color('#8b867c'), wetC = new THREE.Color('#3a3930'), cope = new THREE.Color('#b3ada0');
     const area = (r) => { let s2 = 0; for (let i = 0; i < r.length; i++) { const [x0, z0] = r[i], [x1, z1] = r[(i + 1) % r.length]; s2 += x0 * z1 - x1 * z0; } return s2 / 2; };
     const CW = 0.6, g2 = new THREE.Color();
+    // the bollards and mooring rings along the towpaths and quays (BOLL), the rings nearer still (RINGS), and the lock
+    // gates (LOCKS; their handrails and paddle gear within LOCK_FINE). Their own random stream, so the boats keep theirs
+    const BOLL = mobile ? 300 : 600, RINGS = mobile ? 0 : 300, LOCKS = mobile ? 600 : 1000, LOCK_FINE = mobile ? 250 : 500;
+    const iron = new THREE.Color('#1c1d1e'), rf = rng(seed * 131 + 7);
+    const SQ = [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]];
     const box = docks.map(({ rings }) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; rings[0].forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0, x1, z0, z1]; });
     // how far (x, z) is from the nearest wall of the docks other than `not` (all of them if not < 0) at level lv (any if 0)
     const edgeD = (x, z, not = -1, lv = 0) => {
@@ -857,7 +862,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
         // which side the water is on: inside the outer ring, outside an island
         const sg = (area(ring) > 0 ? 1 : -1) * (ri === 0 ? 1 : -1);
         const face = lv === 1 ? brick : stone;
-        let run = 0, acc = 4 + rnd() * 25;
+        let run = 0, acc = 4 + rnd() * 25, bacc = 1 + rf() * 4, bn = 0;
         for (let i = 0; i < n; i++) {
           const [xa, za] = ring[i], [xb, zb] = ring[(i + 1) % n];
           const L = Math.hypot(xb - xa, zb - za);
@@ -889,6 +894,26 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
           // the face, dark and wet at the water, its brick or granite clearing upward; near the campus a coping on top
           quad2(A(y - 0.3), B(y - 0.3), B(0.07), A(0.07), g.copy(wetC).multiplyScalar(tone), g2.copy(face).multiplyScalar(tone), want);
           if (d < NEAR) quad(A(0.07), B(0.07), [xb - wx * CW, 0.07, zb - wz * CW], [xa - wx * CW, 0.07, za - wz * CW], g.copy(cope).multiplyScalar(0.9 + (tone - 0.86) * 0.5), UP);
+          // the towpath's and quay's furniture near the campus: black cast-iron bollards on the edge, and between them
+          // the iron mooring rings let into the coping (a few pixels at most from farther off)
+          if (d < BOLL) {
+            while (bacc < L) {
+              const t = bacc / L, x = xa + (xb - xa) * t, z = za + (zb - za) * t;
+              const ring2 = (bn++ % (lv === 1 ? 4 : 3)) !== 0;
+              bacc += lv === 1 ? 6.5 + rf() * 2 : 5 + rf() * 1.5;
+              if (L < 3 || t < 0.06 || t > 0.94) continue;
+              if (!ring2) {
+                const c = [x - wx * 0.32, z - wz * 0.32], s = lv === 1 ? 0.11 : 0.16;
+                prism(c, [ux, uz], SQ.map(([p, v]) => [p * s, v * s]), 0.07, lv === 1 ? 0.52 : 0.62, iron, false);
+                prism(c, [ux, uz], SQ.map(([p, v]) => [p * s * 1.35, v * s * 1.35]), lv === 1 ? 0.52 : 0.62, lv === 1 ? 0.6 : 0.72, iron);
+              } else if (d < RINGS) {
+                // a ring hanging from its staple on the wall's face, just under the coping
+                const ex = x + wx * 0.03, ez = z + wz * 0.03;
+                quad([ex - ux * 0.08, -0.2, ez - uz * 0.08], [ex + ux * 0.08, -0.2, ez + uz * 0.08], [ex + ux * 0.08, 0.02, ez + uz * 0.08], [ex - ux * 0.08, 0.02, ez - uz * 0.08], iron, want);
+              }
+            }
+            bacc -= L;
+          }
           // narrowboats moored along the canal's sides, nose to tail in places
           if (lv === 1 && big) {
             while (acc < L) {
@@ -953,6 +978,79 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       }
       end();
     });
+
+    // the lock gates (baked as `lk`: a point on the canal and its direction there): a pair of mitre gates from wall to
+    // wall, black timber with white-capped balance beams swung out over the towpath on each side, each over its quarter
+    // circle of blue-brick setts, and the paddle gear's posts. In the same mesh: no new draw call.
+    const yAt = (x, z) => {
+      let y = null;
+      docks.forEach(({ rings, outer, y: y2, lv: l2 }, i) => {
+        if (y !== null || outer || l2 !== 1) return;
+        const [x0, x1, z0, z1] = box[i];
+        if (x < x0 || x > x1 || z < z0 || z > z1) return;
+        let ins = false;
+        rings.forEach((ring) => {
+          for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+            const [xa2, za2] = ring[a], [xb2, zb2] = ring[b];
+            if ((za2 > z) !== (zb2 > z) && x < ((xb2 - xa2) * (z - za2)) / (zb2 - za2 + 1e-12) + xa2) ins = !ins;
+          }
+        });
+        if (ins) y = y2;
+      });
+      return y;
+    };
+    const gateC = new THREE.Color('#24211f'), beamC = new THREE.Color('#161617'), capC = new THREE.Color('#e4e2dc'), settC = new THREE.Color('#3e3a3c'), railC2 = new THREE.Color('#d9d7d0');
+    for (let i = 0; i + 2 < locks.length; i += 3) {
+      let x = locks[i] / 10, z = locks[i + 1] / 10;
+      const a = locks[i + 2] / 1000, ux = Math.cos(a), uz = Math.sin(a), nx = -uz, nz = ux;
+      const dist = Math.hypot(x, z);
+      if (dist > LOCKS) continue;
+      // on the water: the mapped point can sit a little off the lock's outline
+      let y = yAt(x, z);
+      for (let k = 1; y === null && k <= 12; k++) { const o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.8; if ((y = yAt(x + ux * o, z + uz * o)) !== null) { x += ux * o; z += uz * o; } }
+      if (y === null) continue;
+      // the walls each side: walk out across the canal until the water ends
+      const reach = (sg) => { let r = 0; while (r < 9 && yAt(x + nx * sg * (r + 0.1), z + nz * sg * (r + 0.1)) !== null) r += 0.1; return r; };
+      const rl = reach(1), rr = reach(-1), W = rl + rr;
+      if (W < 3 || W > 16 || rl >= 9 || rr >= 9) continue;
+      const cx = x + nx * (rl - rr) / 2, cz = z + nz * (rl - rr) / 2;
+      // the mitre points upstream; which way that is is not mapped, so it alternates by place
+      const up = Math.sin(cx * 12.9898 + cz * 78.233) > 0 ? 1 : -1, mitre = W * 0.17;
+      const M = [cx + ux * up * mitre, cz + uz * up * mitre];
+      const fine = dist < LOCK_FINE, top = 0.55;
+      for (const sg of [1, -1]) {
+        const H = [cx + nx * sg * W / 2, cz + nz * sg * W / 2];
+        // the leaf, from its heel post at the wall to the mitre in mid-channel
+        const lx = M[0] - H[0], lz = M[1] - H[1], LL = Math.hypot(lx, lz), du = [lx / LL, lz / LL];
+        prism([(H[0] + M[0]) / 2, (H[1] + M[1]) / 2], du, [[-LL / 2, -0.17], [LL / 2, -0.17], [LL / 2, 0.17], [-LL / 2, 0.17]], y - 0.35, top, gateC);
+        // the balance beam: on the leaf's heel, out over the towpath along the leaf's line, its end painted white
+        // (s along the beam, outward from 1.4 m into the leaf; the last 0.7 m white)
+        const bl = 4.6, s0 = -0.4, s1 = bl - 0.7, b0 = [H[0] + du[0] * 1.0, H[1] + du[1] * 1.0], bs = [-du[0], -du[1]];
+        const bar = (sa, sb, col) => prism([b0[0] + bs[0] * (sa + sb) / 2, b0[1] + bs[1] * (sa + sb) / 2], bs, [[-(sb - sa) / 2, -0.15], [(sb - sa) / 2, -0.15], [(sb - sa) / 2, 0.15], [-(sb - sa) / 2, 0.15]], top, top + 0.34, col);
+        bar(s0, s1, beamC);
+        bar(s1, bl, capC);
+        // the quarter circle of setts it sweeps as the gate opens (the gate folds back upstream into its recess, so
+        // the beam swings downstream, round to lie along the wall)
+        const a0 = Math.atan2(bs[1], bs[0]), a1 = Math.atan2(-uz * up, -ux * up);
+        let da = a1 - a0;
+        while (da > Math.PI) da -= 2 * Math.PI;
+        while (da < -Math.PI) da += 2 * Math.PI;
+        const R = bl + 0.4, n2 = 5;
+        for (let k = 0; k < n2; k++) {
+          const t0 = a0 + (da * k) / n2, t1 = a0 + (da * (k + 1)) / n2;
+          tri([H[0], 0.085, H[1]], [H[0] + Math.cos(t0) * R, 0.085, H[1] + Math.sin(t0) * R], [H[0] + Math.cos(t1) * R, 0.085, H[1] + Math.sin(t1) * R], g.copy(settC).multiplyScalar(0.9 + 0.2 * (k % 2)), UP);
+        }
+        if (fine) {
+          // the walkway's handrail along the leaf's top, white, on three stanchions
+          for (const f of [0.08, 0.5, 0.92]) prism([H[0] + lx * f, H[1] + lz * f], du, [[-0.025, -0.025], [0.025, -0.025], [0.025, 0.025], [-0.025, 0.025]], top, top + 0.95, railC2, false);
+          prism([(H[0] + M[0]) / 2, (H[1] + M[1]) / 2], du, [[-LL * 0.44, -0.03], [LL * 0.44, -0.03], [LL * 0.44, 0.03], [-LL * 0.44, 0.03]], top + 0.92, top + 0.98, railC2);
+          // the ground paddle's gear on the towpath beside the heel, and the gate paddle's on the leaf
+          const gp = [H[0] + nx * sg * 1.1 - ux * up * 1.2, H[1] + nz * sg * 1.1 - uz * up * 1.2];
+          prism(gp, [ux, uz], [[-0.16, -0.12], [0.16, -0.12], [0.16, 0.12], [-0.16, 0.12]], 0.07, 0.85, beamC);
+          prism([H[0] + lx * 0.7, H[1] + lz * 0.7], du, [[-0.1, -0.08], [0.1, -0.08], [0.1, 0.08], [-0.1, 0.08]], top, top + 0.55, beamC);
+        }
+      }
+    }
   }
 
   const group = new THREE.Group();
