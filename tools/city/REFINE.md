@@ -65,7 +65,8 @@ Keep to these limits:
 - [x] **Measure on a real GPU.** Swiftshader is CPU-bound. If a free GitHub Actions runner or a browser trace can give GPU frame times, add that to `render_intro.py`. (Done 2026-11-28 as far as it can go for free: GitHub's free hosted runners have no GPU (GPU runners are paid larger runners), so it cannot run in CI. `render_intro.py` now times each frame on the GPU with `EXT_disjoint_timer_query_webgl2` where the browser has it, one query from one rAF to the next, the median of 8, and prints `gpu N ms` after each frame's line; run it on a machine with a GPU for real GPU times. Swiftshader exposes the extension too, so it prints there, but that is the software rasteriser's time.)
 - [x] **The interior's furniture by distance.** (Done 2026-11-28.) The furnished interior was drawn from 300 m, hidden inside its building: at UCL's 0.56 frame (250 m off) the scanned chairs, frames and books alone were 2.2M of the frame's 2.98M triangles. The furniture (the hand-built pieces in `furn` and the scanned ones the upgrade adds) is now on its own layer, which the camera sees only within 200 m of the interior (`NEAR_LAYER`, `NEAR_R` in `engine.js`), with the shelves' books and the table lamps' shades; the room's shell keeps the 300 m rule. At 120 m it was missed through UCL's open doors at 0.62 (140 m off), so 200 m.
 - [x] **Tree canopies in the aerial frames.** At 0.36 the canopies (`city-leaf`) are 0.31–0.33M of UCL's 0.71M triangles and `cityfan-far` another 0.11M (`PROGS`-style breakdown: hook each mesh's `onAfterRender` and difference `renderer.info.render.triangles`). A cheaper far level (crossed quads or an impostor beyond about 1.2 km), or fewer lobes at the middle level. (Done 2026-12-01. `TRIS=1 render_intro.py` lists each frame's triangles by material and LOD level: the near level was the largest share, not the far one (UCL 0.47: 0.33M of 0.82M; Imperial 0.47: 0.51M of 1.09M). The lobes now have five levels per tile: 80 triangles near, 40 from 400 m, 20 from 650 m, half of them larger from 1100 m, and one blob a tree from 1800 m. The first three are index sets over one vertex buffer (`treeLevels` in `materials.js`: the base icosahedron's faces, halved along a perfect matching of them for the 40-triangle level, so no cracks), and the levels that draw every lobe share one instance buffer.)
-- [ ] **The interior's remaining draw calls.** Between 200 and 300 m (UCL 0.56) the room's shell still draws about 280 separate meshes: the gilt ribs and rails (`goldi`, about 150) and the kept-apart wood (`rl-wood`, about 125) that `mergeInterior` skips. Merge them per material once the upgrade has picked its parts out, or draw the shell from nearer than 300 m (check UCL's doorway at 0.56–0.6, and the halls' windows at the other four, first).
+- [x] **The interior's remaining draw calls.** Between 200 and 300 m (UCL 0.56) the room's shell still draws about 280 separate meshes: the gilt ribs and rails (`goldi`, about 150) and the kept-apart wood (`rl-wood`, about 125) that `mergeInterior` skips. Merge them per material once the upgrade has picked its parts out, or draw the shell from nearer than 300 m (check UCL's doorway at 0.56–0.6, and the halls' windows at the other four, first). (Done 2026-12-03: `mergeInterior` skipped every box and cylinder, because their face groups failed its one-group test; groups only matter to an array of materials, which it already leaves alone, so they are cleared and merged. It runs again once the upgrade has given UCL's picked-out wood its materials, keyed by layer too so the near-only furniture stays near-only. UCL 0.56: 574 → 258 draw calls desktop, 379 → 213 mobile; Imperial 473 → 393; Queen Mary 355 → 313; LSE 268 → 253.)
+- [ ] **The campus exteriors' small parts.** The hand-built campuses outside the interior still draw their parts one by one: Queen Mary's `stone-ash` is 100 draw calls at 0.47 (0.002M triangles), UCL's `stone2-ash` 47 at every frame, with `qm-iron`, `qm-gold` and `stone2-oct-ash` (`TRIS=1 render_intro.py` now lists the most draw calls after the most triangles). Merge them per material like `mergeInterior` does, after `stoneExterior` has swapped their materials by key, keeping anything that moves, is swapped or is lit apart (the clock faces, the doors).
 
 ## Realism backlog (top = next)
 
@@ -111,10 +112,14 @@ Keep to these limits:
   - narrowboats with chimneys, roof clutter (bikes, plants, solar panels) and the towpath's moorings rings, close up;
   - the canals' narrow runs beyond the map (the Regent's Canal past King's Cross and Islington, the Limehouse Cut, the Grand Union to Paddington): too thin for the far ground's holes; perhaps as dark strips on the far ground's texture, with the outer city kept off them by a narrower margin than the river's 50 m.
   - (done 2026-12-01: Tower Millennium Pier's glazed roof (flag 32; its outline takes in its access bridge, so named piers wider than 40 m are now cut to the pontoon along their longest side, which also brings in the London Eye's Waterloo Pier, Wapping, Hermitage and Cherry Garden piers), the foreshore within the maps from the site extracts (`fs`), and the narrowboats' roofs close up. The rest is split into part 8.)
-- [ ] **The Thames, part 8:**
+- [x] **The Thames, part 8:**
   - the foreshore beyond the 3 km maps: the skyline extract has no beaches; add `natural=beach|shingle|sand|mud` and `wetland=tidalflat` with `tidal=yes` to `pbf_filter.py` and the fetch's tags-filter, and bake them into `fs` out to `FORE_R` (Bankside and Queenhithe are inside LSE's and King's maps already; the rest of the reaches are not);
   - the towpaths' mooring rings and bollards, and the lock gates' balance beams on the Regent's Canal at Queen Mary;
-  - the canals' narrow runs beyond the map (the Regent's Canal past King's Cross and Islington, the Limehouse Cut, the Grand Union to Paddington): too thin for the far ground's holes; perhaps as dark strips on the far ground's texture, with the outer city kept off them by a narrower margin than the river's 50 m.
+  - (done 2026-12-03: the foreshore beyond the maps from the skyline extract, and the lock gates (`lk`) with their balance beams, setts and paddle gear, and the bollards and mooring rings along the towpaths and quays. The canals beyond the map move to part 9.)
+- [ ] **The Thames, part 9:**
+  - the canals' narrow runs beyond the map (the Regent's Canal past King's Cross and Islington, the Limehouse Cut, the Grand Union to Paddington): too thin for the far ground's holes; perhaps as dark strips on the far ground's texture, with the outer city kept off them by a narrower margin than the river's 50 m;
+  - St Pancras Lock and the Camden locks at UCL lie just beyond the bake's 1.6 km for `lk`: bake the lock gates out to the canal's end of the map with the locks' walls;
+  - which way each lock's gates point (their mitre faces upstream): from the canal's levels or the lock's `lock_name` and the gates' order along the way, not by place.
 - [ ] **Trees:**
   - London plane silhouettes, taller and more open, with species from OSM `genus` / `species`;
   - more trees in Kensington Gardens and in the Bloomsbury squares;
@@ -135,6 +140,56 @@ Keep to these limits:
 - [ ] **Mobile:** use a smaller radius, merge small buildings into blocks, and use a lower-resolution map texture. Test frame times.
 
 ## Log
+
+- 2026-12-03 (night, branch `city-refine-2026-12-03`): the foreshore beyond the maps, the canals' lock gates with their balance beams, bollards and mooring rings; the interiors' boxes and cylinders merged at last (UCL 0.56: 574 → 258 draw calls).
+  - Realism: the Thames, part 8 (its first two items; the canals beyond the map move to part 9).
+    - The foreshore beyond the maps: the skyline extract now keeps the beaches and tidal flats (`natural=beach|shingle|sand|mud|shoal|wetland` in the fetch's tags-filter, areas only in `pbf_filter.py`), and `river_foreshore` reads them after the site's own (a beach in both is taken once, from the site's). Beyond 1.2 km each outline is simplified to about half a pixel (2 m at 4 km), which also thins the far ones LSE and King's already had. `fs`: UCL 0 → 18, Imperial 0 → 28, LSE 14 → 29, King's 14 → 31, Queen Mary 9 → 45 (sand, shingle and the Isle of Dogs' and Greenwich's mud).
+    - The lock gates: `bake_city.py` writes `lk`, each mapped `waterway=lock_gate` in the map (nodes on the canal's line, or ways drawn across it) with the canal's direction there (Queen Mary 16; UCL's St Pancras and Camden locks lie beyond the map). `bridges.js` walks across the canal from each to its walls and hangs a pair of black mitre gates between them (from under the water to 0.55 m over the towpath), each with its balance beam out over the towpath, white at the end, over a quarter circle of blue-grey setts where it swings (on land only: on a double lock's island the setts stop at the next chamber); within 260 m (120 m on mobile) the walkway's white handrail and the paddle gear's posts. Drawn within 1 km (600 m on mobile).
+    - The towpaths and quays: black cast-iron bollards on the edge every 25–30 m and iron mooring rings on the wall's face between them, within 320 m (rings 180 m; bollards 160 m on mobile, no rings), each out to about a pixel. Their own random stream, so the boats keep their places.
+    - All in the bridges' mesh: no new draw call.
+  - Results by university (`renders/2026-12-03.jpg`, `-pairs.jpg`):
+    - Imperial: the clearest change. Battersea reach, 1.8–2.5 km off, has its long pale strip of foreshore below the wall where there was only water.
+    - Queen Mary: the Regent's Canal's locks have gates and white-tipped balance beams (the one 250 m from the campus reads at once close up); more mud and sand on the Isle of Dogs' and Rotherhithe's reaches. From the intro's own frames the locks are a few pixels.
+    - LSE and King's: more foreshore up and down river beyond Bankside; small from the intro's frames.
+    - UCL: the foreshore 2–3 km south; small. Every university's own frames look as before, drawn with fewer draw calls (below); the interiors (UCL's reading room, Imperial's hall, King's) look the same close up.
+  - Lag: "The interior's remaining draw calls" (backlog).
+    - `mergeInterior` skipped every box and cylinder: they carry one face group per side, and it only took geometries with one group. Groups only matter to an array of materials, which it already leaves alone, so they are now cleared and merged; the merge is keyed by layer too, so the near-only furniture stays near-only. It runs again once the upgrade has given UCL's picked-out parts their materials (`rl-wood`, `rl-table`, `rl-marble`). UCL 0.56: `goldi` 152 → 1 draw, `rl-wood` 125 → 1.
+    - Interiors close up (desktop, before → after): UCL 0.62 633 → 268, 0.7 588 → 236, 0.8 238 → 94 draw calls; Imperial 0.7 350 → 270, 0.8 264 → 223; King's 0.62 301 → 252, 0.7 256 → 207. Triangles the same.
+    - Paying for the realism: the river walls' inland face of the parapet (0.95 m) is not drawn beyond 1.5 km (900 m on mobile), where it is under a pixel; the narrowboats' thinnest roof parts (the chimney's band, the pole, the tiller) only within 160 m (90 m on mobile). The bridges' mesh, before → after (desktop / mobile): UCL level, Imperial 13.9k → 14.2k / 9.2k → 9.3k, LSE 19.9k → 20.0k / 13.8k → 13.7k, King's 23.2k → 23.3k / 15.7k → 15.6k, Queen Mary 25.6k → 25.0k / 11.6k → 11.9k triangles.
+    - `render_intro.py`'s `TRIS=1` also lists the 8 materials with the most draw calls among the rest, which is how `goldi` and `rl-wood` showed.
+  - Before → after: before from main's build (a copy of `site/`), after from the final build (`9bb1955`; Queen Mary's runs on it, the other four on `43271b6`, which differs only in the setts' test, never reached without lock gates), one at a time (4-decimal triangles). Ms are swiftshader ms between frames, so only the change counts.
+
+    | Desktop | engine up | 0.36: ms / draws / tris | 0.47: ms / draws / tris | 0.56: ms / draws / tris |
+    |---|---|---|---|---|
+    | UCL | 24.6 → 23.3 s | 1117 → 1133 / 237 → 237 / 0.6176 → 0.6177M | 817 → 883 / 202 → 202 / 0.7189 → 0.7189M | 1100 → 1183 / 574 → 258 / 0.7259 → 0.7259M |
+    | Imperial | 31.0 → 30.4 s | 1217 → 1383 / 381 → 381 / 0.7450 → 0.7452M | 1167 → 1183 / 360 → 360 / 0.9349 → 0.9352M | 900 → 917 / 473 → 393 / 0.8513 → 0.8516M |
+    | LSE | 26.9 → 24.8 s | 1250 → 1200 / 258 → 259 / 0.6257 → 0.6266M | 950 → 967 / 216 → 216 / 0.5551 → 0.5549M | 1183 → 1200 / 268 → 253 / 0.8888 → 0.8888M |
+    | Queen Mary | 26.5 → 19.0 s | 900 → 900 / 363 → 363 / 0.4587 → 0.4580M | 866 → 833 / 315 → 316 / 0.6740 → 0.7071M | 883 → 900 / 355 → 313 / 0.9108 → 0.9097M |
+    | King's | 24.3 → 24.4 s | 1083 → 1150 / 253 → 253 / 0.6127 → 0.6128M | 850 → 833 / 224 → 224 / 0.5156 → 0.5078M | 1067 → 1067 / 300 → 251 / 0.7317 → 0.7318M |
+
+    | Mobile | engine up | 0.36: ms / draws / tris | 0.47: ms / draws / tris | 0.56: ms / draws / tris |
+    |---|---|---|---|---|
+    | UCL | 6.9 → 6.0 s | 117 → 117 / 177 → 177 / 0.4107 → 0.4107M | 117 → 133 / 164 → 164 / 0.4713 → 0.4713M | 117 → 133 / 379 → 213 / 0.5238 → 0.5238M |
+    | Imperial | 10.5 → 10.3 s | 100 → 100 / 306 → 306 / 0.3935 → 0.3936M | 117 → 117 / 288 → 288 / 0.5027 → 0.5028M | 100 → 117 / 416 → 336 / 0.4759 → 0.4760M |
+    | LSE | 10.2 → 10.8 s | 133 → 100 / 185 → 185 / 0.3259 → 0.3257M | 100 → 100 / 170 → 170 / 0.3518 → 0.3517M | 117 → 133 / 229 → 214 / 0.6817 → 0.6815M |
+    | Queen Mary | 9.7 → 9.9 s | 83 → 100 / 263 → 263 / 0.2881 → 0.2883M | 83 → 83 / 247 → 247 / 0.3454 → 0.3456M | 100 → 100 / 311 → 269 / 0.4278 → 0.4280M |
+    | King's | 9.6 → 9.2 s | 100 → 100 / 189 → 189 / 0.3288 → 0.3287M | 100 → 100 / 177 → 177 / 0.3214 → 0.3260M | 133 → 117 / 262 → 213 / 0.5243 → 0.5242M |
+
+  - Repeats and spread:
+    - Queen Mary desktop 0.47, where the table reads up: the camera's slow breathing (±3 m) flips one tile's canopies between their 80- and 40-triangle levels from run to run (+0.04M when it does), and the frame's total also moves with the shadow map's redraws. Seven after runs read 0.6710–0.7071M (median 0.6827M) and six before runs 0.6740–0.6903M (median 0.6821M); the bridges' mesh is 0.6k lower in every run. Level.
+    - King's mobile 0.47: 0.3214 / 0.3199 / 0.3199M before, 0.3260 / 0.3197 / 0.3197M after, the same frame's materials identical. Level.
+    - Imperial desktop 0.36's ms read 1300, 1117 and 1383 in three after runs (same draws and triangles); level within that spread.
+    - So: draw calls lower at 0.56 at every university and device (by 15 to 316), and lower close up in the interiors; triangles level within ±0.1% (±0.0009M) at every frame but the noisy Queen Mary 0.47 (level on repeats); programs level at start-up (42–47; UCL mobile's 65 before had its furniture already loaded) and at the end (56–68); engine up level or lower (desktop 19.0–30.4 s, mobile 6.0–10.8 s); ms per frame level within noise.
+  - Size: city JSON gzipped +1.4 to +5.8 KB (`fs`, `lk`): 0.75 to 1.02 MB. City vertices level (−0.1% to +0.06%).
+  - Checks:
+    - no console errors at any of the five universities, on desktop or mobile (only the usual parallel-compile warning);
+    - the engine starts everywhere;
+    - the hand-built UCL fallback still works with `ucl.json` missing (only its expected 404; the hand-built city renders, and the skip button clears the intro).
+  - The extract fetch ran on the branch (the skyline's new tags); its site extracts were then put back to main's and rebaked locally (`[skip ci]`), so only `fs` and `lk` differ from main's bake. Merging changes `bake_city.py` and the fetch on main, which re-runs the fetch there with today's map.
+  - Sheets: `renders/2026-12-03.jpg` (each university's 0.56 frame after, with its draw calls; Queen Mary's two locks; Imperial's Battersea foreshore), `-pairs.jpg` (Imperial's foreshore, Queen Mary's locks, UCL's reading room at 0.8, Imperial's hall at 0.7, UCL at 0.56, before and after).
+  - Next:
+    - "The Thames, part 9": the canals beyond the map, UCL's locks, which way each lock's gates point;
+    - "The campus exteriors' small parts" is now the top lag item.
 
 - 2026-12-01 (night, branch `city-refine-2026-12-01`): the foreshore below the river walls, Tower Millennium Pier's glazed roof, the narrowboats' roofs close up; the tree canopies cheaper at every distance.
   - Realism: the Thames, part 7 (three of its four items; the rest is split into part 8).
