@@ -417,7 +417,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
   // ---------------------------------------------------------------- the river walls, the Embankment, the boats
   function riverside() {
     const TOP = 0.95, TIDE = water + 2.3, LIP = 0.6;
-    const NEAR = mobile ? 1500 : 2600, BOATS = mobile ? 2700 : 4000;
+    const NEAR = mobile ? 1500 : 2600, BOATS = mobile ? 2700 : 4000, BACK = mobile ? 900 : 1500;
     const granite = new THREE.Color('#8f8b82'), wet = new THREE.Color('#47463d'), coping = new THREE.Color('#aaa69c'), farWall = new THREE.Color('#77736a');
     const lampPost = new THREE.Color('#1e2724');
     // is (x, z) under or beside a bridge (the walls drop their parapet there, lamps and boats keep clear)?
@@ -467,7 +467,8 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
         if (d < NEAR) {
           quad(A(TIDE), B(TIDE), B(TOP), A(TOP), g.copy(granite).multiplyScalar(tone), want);
           quad(A(water - 0.3), B(water - 0.3), B(TIDE), A(TIDE), g.copy(wet).multiplyScalar(0.9 + (tone - 0.9) * 0.6), want);
-          quad([oax, 0, oaz], [obx, 0, obz], [obx, TOP, obz], [oax, TOP, oaz], g.copy(granite).multiplyScalar(tone * 0.92), [-wx, 0, -wz]);
+          // the parapet's inland face, 0.95 m tall: under a pixel beyond BACK
+          if (d < BACK) quad([oax, 0, oaz], [obx, 0, obz], [obx, TOP, obz], [oax, TOP, oaz], g.copy(granite).multiplyScalar(tone * 0.92), [-wx, 0, -wz]);
         } else if (d < 5500) quad(A(water - 0.3), B(water - 0.3), B(TOP), A(TOP), g.copy(farWall).multiplyScalar(tone), want);
         // beyond 5.5 km the wall is about a pixel tall in the haze, and the coping beyond 3.5 km under a pixel wide
         if (d < 3500) quad(A(TOP), B(TOP), [obx, TOP, obz], [oax, TOP, oaz], g.copy(coping).multiplyScalar(tone), UP);
@@ -827,8 +828,9 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     const area = (r) => { let s2 = 0; for (let i = 0; i < r.length; i++) { const [x0, z0] = r[i], [x1, z1] = r[(i + 1) % r.length]; s2 += x0 * z1 - x1 * z0; } return s2 / 2; };
     const CW = 0.6, g2 = new THREE.Color();
     // the bollards and mooring rings along the towpaths and quays (BOLL), the rings nearer still (RINGS), and the lock
-    // gates (LOCKS; their handrails and paddle gear within LOCK_FINE). Their own random stream, so the boats keep theirs
-    const BOLL = mobile ? 300 : 600, RINGS = mobile ? 0 : 300, LOCKS = mobile ? 600 : 1000, LOCK_FINE = mobile ? 250 : 500;
+    // gates (LOCKS; their handrails and paddle gear within LOCK_FINE): each out to where it is about a pixel across.
+    // Their own random stream, so the boats keep theirs
+    const BOLL = mobile ? 160 : 320, RINGS = mobile ? 0 : 180, LOCKS = mobile ? 600 : 1000, LOCK_FINE = mobile ? 120 : 260;
     const iron = new THREE.Color('#1c1d1e'), rf = rng(seed * 131 + 7);
     const SQ = [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]];
     const box = docks.map(({ rings }) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; rings[0].forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0, x1, z0, z1]; });
