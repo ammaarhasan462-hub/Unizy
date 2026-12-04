@@ -374,9 +374,12 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       // 480 m (260 m on mobile); at Queen Mary the Regent's Canal runs past the campus)
       if (kind === 'narrow' && Math.hypot(c[0], c[1]) < (mobile ? 260 : 480)) {
         const yr = yd + ch, box = (s0, s1, v0, v1, y0, y1, col) => prism(c, u, [[s0, v0], [s1, v0], [s1, v1], [s0, v1]], y0, y1, g.set(col));
+        // the thinnest parts (the chimney's brass band, the pole, the tiller: 0.06 to 0.15 m) only within THIN, where they
+        // are half a pixel or more
+        const thin = Math.hypot(c[0], c[1]) < (mobile ? 90 : 160);
         const sc = c1 - 1.1 - rnd() * 0.8, vc = (rnd() - 0.5) * cb;
         box(sc - 0.06, sc + 0.06, vc - 0.06, vc + 0.06, yr, yr + 0.62, '#111111');
-        box(sc - 0.075, sc + 0.075, vc - 0.075, vc + 0.075, yr + 0.36, yr + 0.42, '#a88a3c');
+        if (thin) box(sc - 0.075, sc + 0.075, vc - 0.075, vc + 0.075, yr + 0.36, yr + 0.42, '#a88a3c');
         let s = sc - 1.4;
         // along the roof from the chimney back towards the stern, a few things in a row
         for (let j = 0; j < 4 && s > c0 + 1.5; j++) {
@@ -390,14 +393,16 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
             // the plank and the boat pole laid along the roof, as on most narrowboats
             const pv = (rnd() < 0.5 ? -1 : 1) * cb * 0.55;
             box(s - 2.6, s, pv - 0.14, pv + 0.14, yr, yr + 0.05, '#7a5a3a');
-            box(s - 2.9, s + 0.2, -pv * 0.6 - 0.03, -pv * 0.6 + 0.03, yr, yr + 0.06, '#9a7a4a');
+            if (thin) box(s - 2.9, s + 0.2, -pv * 0.6 - 0.03, -pv * 0.6 + 0.03, yr, yr + 0.06, '#9a7a4a');
             s -= 3.2;
           } else { box(s - 0.9, s, -cb * 0.5, cb * 0.5, yr, yr + 0.3, '#6b4a2e'); s -= 1.3; }
         }
         // the tiller: a dark bar from the stern's rudder post, angled up over the back deck
         const st = -hl + 0.4;
-        prism(c, u, [[st - 0.05, -0.05], [st + 0.05, -0.05], [st + 0.05, 0.05], [st - 0.05, 0.05]], yd, yd + 0.9, g.set('#151515'));
-        prism(c, u, [[st, -0.03], [st + 1.1, -0.03], [st + 1.1, 0.03], [st, 0.03]], yd + 0.85, yd + 0.92, g.set('#8a6a2a'));
+        if (thin) {
+          prism(c, u, [[st - 0.05, -0.05], [st + 0.05, -0.05], [st + 0.05, 0.05], [st - 0.05, 0.05]], yd, yd + 0.9, g.set('#151515'));
+          prism(c, u, [[st, -0.03], [st + 1.1, -0.03], [st + 1.1, 0.03], [st, 0.03]], yd + 0.85, yd + 0.92, g.set('#8a6a2a'));
+        }
       }
     }
     return Bb;
