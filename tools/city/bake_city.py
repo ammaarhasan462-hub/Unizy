@@ -659,6 +659,10 @@ def river_foreshore(els, fr, water):
             # (the same beach from both extracts: within 2 m)
             if math.hypot(cx, cz) > FORE_R or any(abs(cx - sx) < 2 and abs(cz - sz) < 2 for sx, sz in seen):
                 continue
+            # beyond 1.2 km a pixel is a metre or more: simplify to about half a pixel (2 m at 4 km)
+            far = math.hypot(cx, cz)
+            if far > 1200:
+                ring = clean_ring(o, max(0.4, (far - 800) / 1600)) or ring
             # on the river as mapped: a park's sandpit is not, nor a beach beside a pond
             if sum(1 for p in ring if wet(*p)) * 2 < len(ring) and not wet(cx, cz):
                 continue

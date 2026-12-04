@@ -21,7 +21,7 @@
  "areas": 1267,
  "rails": 404,
  "trees": 3819,
- "shop_points": 5034,
+ "shop_points": 5033,
  "shopfronts": [
   2299,
   1576,
@@ -91,7 +91,7 @@
    2634.4
   ]
  },
- "bytes": 2750336,
+ "bytes": 2748368,
  "wilkins": {
   "x": [
    -71.1,
@@ -276,7 +276,7 @@
    6692.8
   ]
  },
- "bytes": 2332377,
+ "bytes": 2328409,
  "anchor": [
   "Queen's Tower",
   51.498354,
@@ -396,10 +396,10 @@
   "shed": 507
  },
  "roads": 12658,
- "areas": 4341,
+ "areas": 4333,
  "rails": 287,
  "trees": 2485,
- "shop_points": 1125,
+ "shop_points": 1124,
  "shopfronts": [
   626,
   314,
@@ -472,7 +472,7 @@
    -2743.8
   ]
  },
- "bytes": 2480593,
+ "bytes": 2473019,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -504,42 +504,42 @@
  "styles": {
   "church": 156,
   "glass": 988,
-  "concrete": 1070,
-  "stock": 7111,
+  "concrete": 1071,
+  "stock": 7110,
   "stone": 1342,
   "redbrick": 1377,
   "stucco": 1103,
   "shed": 398
  },
- "roads": 22412,
+ "roads": 22409,
  "areas": 2123,
  "rails": 371,
  "trees": 6275,
- "shop_points": 4986,
+ "shop_points": 4984,
  "shopfronts": [
   1682,
-  1608,
+  1607,
   594,
   410,
   203
  ],
  "eras": [
-  4005,
+  4004,
   6294,
   1588,
   792,
-  866
+  867
  ],
  "era_by": {
   "own": 1209,
-  "street": 2737,
+  "street": 2738,
   "neighbours": 456,
-  "type": 7419
+  "type": 7418
  },
  "fronts": [
-  4797,
+  4798,
   404,
-  3302
+  3301
  ],
  "shopfront_fill": 465,
  "skyline": 1487,
@@ -586,7 +586,7 @@
    2509.8
   ]
  },
- "bytes": 3094315,
+ "bytes": 3090937,
  "anchor": [
   "Old Building",
   51.51432,
@@ -689,10 +689,10 @@
  "areas": 1972,
  "rails": 430,
  "trees": 6489,
- "shop_points": 4986,
+ "shop_points": 4984,
  "shopfronts": [
   1575,
-  1556,
+  1555,
   574,
   389,
   201
@@ -711,9 +711,9 @@
   "type": 7084
  },
  "fronts": [
-  4362,
+  4363,
   355,
-  3114
+  3113
  ],
  "shopfront_fill": 443,
  "skyline": 1444,
@@ -760,7 +760,7 @@
    2476.0
   ]
  },
- "bytes": 3034586,
+ "bytes": 3031652,
  "anchor": [
   "King's Building",
   51.51153,
