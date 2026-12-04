@@ -1006,7 +1006,7 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       });
       return y;
     };
-    const gateC = new THREE.Color('#24211f'), beamC = new THREE.Color('#161617'), capC = new THREE.Color('#e4e2dc'), settC = new THREE.Color('#3e3a3c'), railC2 = new THREE.Color('#d9d7d0');
+    const gateC = new THREE.Color('#24211f'), beamC = new THREE.Color('#161617'), capC = new THREE.Color('#e4e2dc'), settC = new THREE.Color('#5d5856'), railC2 = new THREE.Color('#d9d7d0');
     for (let i = 0; i + 2 < locks.length; i += 3) {
       let x = locks[i] / 10, z = locks[i + 1] / 10;
       const a = locks[i + 2] / 1000, ux = Math.cos(a), uz = Math.sin(a), nx = -uz, nz = ux;
@@ -1042,10 +1042,13 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
         let da = a1 - a0;
         while (da > Math.PI) da -= 2 * Math.PI;
         while (da < -Math.PI) da += 2 * Math.PI;
-        const R = bl + 0.4, n2 = 5;
+        // (on land only: on a double lock's island the beam swings out over the next chamber, and the setts stop there)
+        const R = bl + 0.3, n2 = 5;
         for (let k = 0; k < n2; k++) {
           const t0 = a0 + (da * k) / n2, t1 = a0 + (da * (k + 1)) / n2;
-          tri([H[0], 0.085, H[1]], [H[0] + Math.cos(t0) * R, 0.085, H[1] + Math.sin(t0) * R], [H[0] + Math.cos(t1) * R, 0.085, H[1] + Math.sin(t1) * R], g.copy(settC).multiplyScalar(0.9 + 0.2 * (k % 2)), UP);
+          const p0 = [H[0] + Math.cos(t0) * R, H[1] + Math.sin(t0) * R], p1 = [H[0] + Math.cos(t1) * R, H[1] + Math.sin(t1) * R];
+          if (wet(p0[0], p0[1]) || wet(p1[0], p1[1]) || wet((H[0] + p0[0] + p1[0]) / 3, (H[1] + p0[1] + p1[1]) / 3)) continue;
+          tri([H[0], 0.085, H[1]], [p0[0], 0.085, p0[1]], [p1[0], 0.085, p1[1]], g.copy(settC).multiplyScalar(0.92 + 0.12 * (k % 2)), UP);
         }
         if (fine) {
           // the walkway's handrail along the leaf's top, white, on three stanchions
