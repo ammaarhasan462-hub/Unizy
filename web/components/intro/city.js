@@ -1804,6 +1804,79 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   rv.forEach((rings) => shapeGeo(rings, low ? WL : 0.22));
   // the docks beyond the map, below their quays
   outer.forEach(({ rings, y }) => shapeGeo(rings, y));
+  // the canals' narrow runs beyond the map (cn, from their mapped lines: the Regent's Canal past Camden and Islington,
+  // the Hertford Union, the Limehouse Cut, the Grand Union to Paddington): too thin to cut out of the far ground, so
+  // strips of water laid on it, 0.15 m up (the callers draw the far ground with a polygon offset, so it never shows
+  // through), in this same mesh. Broken where they reach the river or a dock beyond the map, which have their own water.
+  // canalNear (returned) keeps the outer city off them by their half-width and a towpath, not the river's 50 m.
+  const canalSegs = [];
+  if (farGeo && data.cn && data.cn.length) {
+    const inR = (ring, x, z) => { let ins = false; for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) { const [xa, za] = ring[a], [xb, zb] = ring[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za + 1e-12) + xa) ins = !ins; } return ins; };
+    const wetAt = (x, z) => onRiver(x, z, 2) || outer.some((d) => x > d.bb[0] - 2 && x < d.bb[1] + 2 && z > d.bb[2] - 2 && z < d.bb[3] + 2 && inR(d.rings[0], x, z));
+    const P = [], I = [], CY = -0.25;
+    const strip = (pts, hw) => {
+      if (pts.length < 2) return;
+      const v0 = P.length / 3, n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const [x, z] = pts[i], [xa, za] = pts[Math.max(0, i - 1)], [xb, zb] = pts[Math.min(n - 1, i + 1)];
+        // the mitred normal: the two segments' normals averaged, stretched to keep the width (at most twice)
+        const la = Math.hypot(x - xa, z - za) || 1, lb = Math.hypot(xb - x, zb - z) || 1;
+        const na = i ? [-(z - za) / la, (x - xa) / la] : [-(zb - z) / lb, (xb - x) / lb], nb = i < n - 1 ? [-(zb - z) / lb, (xb - x) / lb] : na;
+        let mx = na[0] + nb[0], mz = na[1] + nb[1]; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+        const k = Math.min(2, 1 / Math.max(0.5, mx * nb[0] + mz * nb[1]));
+        P.push(x + mx * hw * k, CY, z + mz * hw * k, x - mx * hw * k, CY, z - mz * hw * k);
+        // (wound so the strip faces up: the material is single-sided)
+        if (i) { const v = v0 + 2 * i; I.push(v - 2, v, v - 1, v - 1, v, v + 1); }
+      }
+    };
+    data.cn.forEach((c) => {
+      const hw = c[0] / 20, pts = dec(c.slice(1));
+      let run = [];
+      for (let i = 0; i < pts.length; i++) {
+        const [x, z] = pts[i];
+        // each segment split at 40 m, so a run stops near where it meets the river or a dock
+        if (i) {
+          const [xa, za] = pts[i - 1], L = Math.hypot(x - xa, z - za), m = Math.max(1, Math.ceil(L / 40));
+          for (let j = 1; j <= m; j++) {
+            const px = xa + ((x - xa) * j) / m, pz = za + ((z - za) * j) / m, qx = xa + ((x - xa) * (j - 0.5)) / m, qz = za + ((z - za) * (j - 0.5)) / m;
+            if (wetAt(qx, qz)) { strip(run, hw); run = []; continue; }
+            if (!run.length) run.push([xa + ((x - xa) * (j - 1)) / m, za + ((z - za) * (j - 1)) / m]);
+            run.push([px, pz]);
+            canalSegs.push([run[run.length - 2][0], run[run.length - 2][1], px, pz, hw]);
+          }
+        }
+      }
+      strip(run, hw);
+    });
+    if (I.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      g.setIndex(I);
+      waterGeos.push(g);
+    }
+  }
+  // is the box [x0, x1] x [z0, z1] on a canal beyond the map, or within m metres of its water?
+  const CG = 200, canalGrid = new Map();
+  canalSegs.forEach((s) => {
+    const r = s[4] + 60;
+    for (let i = Math.floor((Math.min(s[0], s[2]) - r) / CG); i <= Math.floor((Math.max(s[0], s[2]) + r) / CG); i++) {
+      for (let j = Math.floor((Math.min(s[1], s[3]) - r) / CG); j <= Math.floor((Math.max(s[1], s[3]) + r) / CG); j++) {
+        const k = i * 4096 + j; if (!canalGrid.has(k)) canalGrid.set(k, []); canalGrid.get(k).push(s);
+      }
+    }
+  });
+  const canalNear = (x0, x1, z0, z1, m = 3) => {
+    const k = Math.floor((x0 + x1) / 2 / CG) * 4096 + Math.floor((z0 + z1) / 2 / CG), list = canalGrid.get(k);
+    if (!list) return false;
+    const boxD = (x, z) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+    return list.some(([ax, az, bx, bz, hw]) => {
+      // the segment against the box: sampled every 4 m (the boxes are 35 m and more)
+      const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 4));
+      for (let i = 0; i <= n; i++) if (boxD(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n) < hw + m) return true;
+      return false;
+    });
+  };
   if (waterGeos.length) {
     const wg = mergeGeometries(waterGeos);
     waterGeos.forEach((g) => g.dispose());
@@ -1970,5 +2043,5 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
 
   group.userData.docks = docks.length;
   group.userData.dockLog = dockLog.join('; ');
-  return { group, mapTex, emTex, trafficU, landmarks: data.landmarks || {}, tallTops: top, river: (data.river || []).map(dec), riverTex, inRiver, farGeo };
+  return { group, mapTex, emTex, trafficU, landmarks: data.landmarks || {}, tallTops: top, river: (data.river || []).map(dec), riverTex, inRiver, canalNear, farGeo };
 }

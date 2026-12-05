@@ -1021,8 +1021,9 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       const rl = reach(1), rr = reach(-1), W = rl + rr;
       if (W < 3 || W > 16 || rl >= 9 || rr >= 9) continue;
       const cx = x + nx * (rl - rr) / 2, cz = z + nz * (rl - rr) / 2;
-      // the mitre points upstream; which way that is is not mapped, so it alternates by place
-      const up = Math.sin(cx * 12.9898 + cz * 78.233) > 0 ? 1 : -1, mitre = W * 0.17;
+      // the mitre points upstream, against the water's fall: the bake gives the canal's direction downstream (as
+      // OpenStreetMap draws a waterway, the way it flows)
+      const up = -1, mitre = W * 0.17;
       const M = [cx + ux * up * mitre, cz + uz * up * mitre];
       const fine = dist < LOCK_FINE, top = 0.55;
       for (const sg of [1, -1]) {

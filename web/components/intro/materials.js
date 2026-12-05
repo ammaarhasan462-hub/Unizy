@@ -143,7 +143,7 @@ export function mergeStatic(src) {
 // given the parts it picked out their own materials (engine.js), it merges those too. Left alone: instanced meshes, anything with
 // children, hidden or transparent parts, shader materials, and every object in `skip` with all below it (the parts
 // that move, or that are swapped out once the photo-scanned furniture loads), and materials in `skipKeys` (parts the
-// upgrade later tells apart by their own geometry). Materials keep their keys, so the
+// upgrade later tells apart by their own geometry; a RegExp skips every key it matches). Materials keep their keys, so the
 // surfaces swapped in by key later still find them; uvs are kept, as merged groups share one attribute layout.
 export function mergeInterior(root, skip = [], skipKeys = []) {
   if (!root) return 0;
@@ -157,7 +157,7 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || no.has(o) || o.children.length || Array.isArray(o.material)) return;
     const m = o.material;
     if (!m || m.transparent || m.isShaderMaterial || o.renderOrder || o.onBeforeRender !== base || o.morphTargetInfluences) return;
-    if (m.userData && skipKeys.includes(m.userData.key)) return;
+    if (m.userData && skipKeys.some((k) => (k instanceof RegExp ? k.test(m.userData.key || '') : k === m.userData.key))) return;
     for (let p = o; p && p !== root; p = p.parent) if (!p.visible) return;
     const g = o.geometry;
     // (a box's or cylinder's face groups only matter to an array of materials, which is left alone above)
