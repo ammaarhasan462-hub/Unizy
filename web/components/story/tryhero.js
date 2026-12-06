@@ -119,7 +119,7 @@ function questionBody(s, authed) {
   // the box opens with the sample answer filled in (server-rendered too, so it's there before any script runs)
   const smp = sampleOf(s);
   return `${head}
-  <p class="th-q">${esc(s.text)}</p>
+  <p class="th-q th-qcut" data-qcut title="Tap to read the whole question">${esc(s.text)}</p>
   <label class="th-lab" for="th-ans">${smp ? 'A typical first-year answer' : 'Your answer'}</label>
   <textarea id="th-ans" class="th-ans" data-ans rows="6" placeholder="Write 150–200 words. Bullet points are fine.">${esc(smp)}</textarea>
   <div class="th-meta"><span data-wc>${smp ? 'Sample answer · press Mark to see it marked' : '0 words · aim for 150–200'}</span><span class="th-saved">Saved on this device</span></div>
@@ -354,6 +354,8 @@ export function mountTry(root, opts = {}) {
     if (!typedOnce) { typedOnce = true; track('hero_type'); }
   });
   on(card, 'click', (e) => {
+    // phones show the question cut to three lines (story.css): a tap opens or closes the rest
+    const qc = e.target.closest('[data-qcut]'); if (qc) { qc.classList.toggle('open'); return; }
     const t = e.target.closest('button, a'); if (!t) return;
     if (t.hasAttribute('data-subj')) { setSubject(t.getAttribute('data-subj')); return; }
     if (t.hasAttribute('data-med')) { track('hero_med_open'); return; }
