@@ -103,7 +103,7 @@ export function Pricing() {
       <div className="wrap">
         <Reveal><Kicker>Free and Pro</Kicker></Reveal>
         <Reveal delay={0.05}><h2 className="h2 mt-6">Start <span className="text-grad">free.</span></h2></Reveal>
-        <Reveal delay={0.08}><p className="mt-4 max-w-[560px] text-[15.5px] leading-relaxed text-mute">Make a free account to keep your marks, your modules and your progress. No card needed.</p></Reveal>
+        <Reveal delay={0.08}><p className="mt-4 hidden max-w-[560px] text-[15.5px] leading-relaxed text-mute md:block">Make a free account to keep your marks, your modules and your progress. No card needed.</p></Reveal>
         <div className="mt-8 grid max-w-[900px] gap-5 md:mt-12 md:grid-cols-2">
           <Reveal>
             <SpotCard className="glass h-full rounded-[30px] p-6 md:p-8">
@@ -269,7 +269,7 @@ export function Faq() {
         </div>
         <div className="space-y-3">
           {QA.map(([q, a], i) => (
-            <Reveal key={q} delay={0.05 * i}>
+            <Reveal key={q} delay={0.05 * i} className={i > 3 ? 'hidden md:block' : ''}>
               <div className={`rounded-3xl border transition-colors duration-300 ${open === i ? 'glass-strong border-ink/15' : 'border-ink/[.08] bg-white/70 hover:bg-ink/5'}`}>
                 <button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? -1 : i)} className="flex w-full items-center justify-between gap-6 px-6 py-5 text-left font-display text-[19px] font-semibold">
                   {q}

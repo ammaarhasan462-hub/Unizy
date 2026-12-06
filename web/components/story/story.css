@@ -740,3 +740,21 @@ html.lite .sp-static .sp-left { padding: 13vh 4vw 12vh 5vw; }
   .gap-static .gap-cols { margin-top: 22px; }
   .uz-nums .mq-b { display: none; }
 }
+
+/* ---------- phones, Dec 2026 (2): simpler first screen ----------
+   Just the headline and the question card: no sub-line, no labels or chips round the question, the question cut to
+   three lines (tap it to read the rest), and no small print. Further down: the features are their titles, the numbers
+   have no moving strips, the closing section is its headline and buttons. Laptops are unchanged. */
+.th-q.th-qcut { cursor: pointer; }
+@media (max-width: 760px) {
+  .th-subm, .th-subjlab, .th-qhead, .th-meta, .th-fine, .th-note { display: none !important; }
+  .th-card .th-lab, .th-find .th-lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .th-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .th-q.open { display: block; -webkit-line-clamp: unset; }
+  .th-ans { height: 88px; margin-top: 10px; }
+  .th-cardh { margin-bottom: 2px; }
+  .gap-static .gap-why, .gap-static .gcol .mini { display: none; }
+  .gap-static .gcol h3 { margin-top: 12px; font-size: 26px; }
+  .uz-nums .uz-mq { display: none; }
+  .uz-final p.sub { display: none; }
+}
