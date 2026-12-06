@@ -60,8 +60,8 @@
  ],
  "lock_gates": 2,
  "canal_runs": [
-  96,
-  31985
+  50,
+  13632
  ],
  "river_pts": 1941,
  "bridges": [
@@ -95,7 +95,7 @@
    2634.4
   ]
  },
- "bytes": 2755562,
+ "bytes": 2752112,
  "wilkins": {
   "x": [
    -71.1,
@@ -244,8 +244,8 @@
  ],
  "lock_gates": 0,
  "canal_runs": [
-  49,
-  17355
+  26,
+  10814
  ],
  "river_pts": 1971,
  "bridges": [
@@ -284,7 +284,7 @@
    6692.8
   ]
  },
- "bytes": 2332556,
+ "bytes": 2330959,
  "anchor": [
   "Queen's Tower",
   51.498354,
@@ -446,8 +446,8 @@
  ],
  "lock_gates": 16,
  "canal_runs": [
-  89,
-  25576
+  79,
+  20072
  ],
  "river_pts": 1539,
  "bridges": [
@@ -484,7 +484,7 @@
    -2743.8
   ]
  },
- "bytes": 2479774,
+ "bytes": 2478660,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -566,8 +566,8 @@
  ],
  "lock_gates": 0,
  "canal_runs": [
-  114,
-  34346
+  60,
+  13589
  ],
  "river_pts": 1829,
  "bridges": [
@@ -602,7 +602,7 @@
    2509.8
   ]
  },
- "bytes": 3098830,
+ "bytes": 3094947,
  "anchor": [
   "Old Building",
   51.51432,
@@ -744,8 +744,8 @@
  ],
  "lock_gates": 0,
  "canal_runs": [
-  114,
-  34345
+  59,
+  13550
  ],
  "river_pts": 1838,
  "bridges": [
@@ -780,7 +780,7 @@
    2476.0
   ]
  },
- "bytes": 3039285,
+ "bytes": 3035383,
  "anchor": [
   "King's Building",
   51.51153,

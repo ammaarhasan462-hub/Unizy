@@ -737,15 +737,15 @@ def lock_gates(els, fr, site=None):
     return out
 
 
-CANAL_R = 7000.0  # metres: the canals' runs beyond the map are kept out to this square, like the docks (OUTER_DOCK_R)
+CANAL_R = 4600.0  # metres: the canals' runs beyond the map are kept out to this square (city.js draws them to 4.5 km)
 
 
 def canal_runs(site, fr):
     """the canals' narrow runs beyond the map (the Regent's Canal past Camden, King's Cross and Islington, the Hertford
     Union, the Limehouse Cut, the Grand Union to Paddington), from their mapped lines (waterway=canal; not the tunnels)
     in the skyline extract and the site's own: [[width, x0, z0, x1, z1, ...], ...] (decimetres), each a run outside the
-    map's square (the map draws its own canals from their outlines) and within CANAL_R. city.js lays each one as a strip of
-    water on the far ground and keeps the outer city off it."""
+    map's square (the map draws its own canals from their outlines) and within CANAL_R. city.js lays each one, out to 4.5 km
+    from the campus, as a strip of water on the far ground and keeps the outer city off it."""
     els, seen = [], set()
     for name in (RAW_OF(site), 'skyline'):
         try:
