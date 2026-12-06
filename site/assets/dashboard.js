@@ -1614,7 +1614,7 @@
     var f = el.querySelector('.btn.primary'); if (f) f.focus();
   }
   function toastPromo(t) {
-    if (!t) return; var el = document.createElement('div'); el.className = 'db-toast'; el.setAttribute('role', 'status'); el.textContent = t;
+    if (!t) return; document.querySelectorAll('.db-toast').forEach(function (o) { o.remove(); }); var el = document.createElement('div'); el.className = 'db-toast'; el.setAttribute('role', 'status'); el.textContent = t;
     document.body.appendChild(el); setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 400); }, 6000);
   }
   function pendingPromo() {
