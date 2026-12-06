@@ -58,7 +58,11 @@
   0,
   0
  ],
- "lock_gates": 0,
+ "lock_gates": 2,
+ "canal_runs": [
+  50,
+  13632
+ ],
  "river_pts": 1941,
  "bridges": [
   "Waterloo Bridge",
@@ -91,7 +95,7 @@
    2634.4
   ]
  },
- "bytes": 2748368,
+ "bytes": 2752112,
  "wilkins": {
   "x": [
    -71.1,
@@ -239,6 +243,10 @@
   0
  ],
  "lock_gates": 0,
+ "canal_runs": [
+  26,
+  10814
+ ],
  "river_pts": 1971,
  "bridges": [
   "Chelsea Bridge",
@@ -276,7 +284,7 @@
    6692.8
   ]
  },
- "bytes": 2328409,
+ "bytes": 2330959,
  "anchor": [
   "Queen's Tower",
   51.498354,
@@ -437,6 +445,10 @@
   16
  ],
  "lock_gates": 16,
+ "canal_runs": [
+  79,
+  20072
+ ],
  "river_pts": 1539,
  "bridges": [
   "Stratford Walk",
@@ -472,7 +484,7 @@
    -2743.8
   ]
  },
- "bytes": 2473474,
+ "bytes": 2478660,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -553,6 +565,10 @@
   0
  ],
  "lock_gates": 0,
+ "canal_runs": [
+  60,
+  13589
+ ],
  "river_pts": 1829,
  "bridges": [
   "Blackfriars Bridge",
@@ -586,7 +602,7 @@
    2509.8
   ]
  },
- "bytes": 3091101,
+ "bytes": 3094947,
  "anchor": [
   "Old Building",
   51.51432,
@@ -727,6 +743,10 @@
   0
  ],
  "lock_gates": 0,
+ "canal_runs": [
+  59,
+  13550
+ ],
  "river_pts": 1838,
  "bridges": [
   "Blackfriars Bridge",
@@ -760,7 +780,7 @@
    2476.0
   ]
  },
- "bytes": 3031661,
+ "bytes": 3035383,
  "anchor": [
   "King's Building",
   51.51153,

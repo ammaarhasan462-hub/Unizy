@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Keep only London's tall buildings (>= 45 m or >= 14 storeys), the Thames, the named bridges, the docks and basins, the
-piers and moorings, and the foreshore's beaches and tidal flats from a GeoJSON-seq export."""
+canals' lines, the piers and moorings, and the foreshore's beaches and tidal flats from a GeoJSON-seq export."""
 import gzip, json, re, sys
 
 
@@ -27,6 +27,9 @@ with open(src) as f, gzip.open(dst, 'wt') as o:
                 t.get('water') in ('dock', 'harbour', 'marina') or t.get('waterway') == 'dock'
                 or (t.get('leisure') == 'marina' and (t.get('natural') == 'water' or 'water' in t))
                 or (t.get('water') in ('basin', 'canal') and ('Basin' in t.get('name', '') or 'Dock' in t.get('name', '')))):
+            keep = True
+        # the canals' lines (bake_city.py: canal_runs draws their narrow runs beyond the detail maps)
+        if t.get('waterway') == 'canal' and ft.get('geometry', {}).get('type') == 'LineString':
             keep = True
         # the river piers (Westminster, Embankment, Festival, Bankside, Tower...) and mapped moorings, for the boats
         if t.get('man_made') == 'pier' or 'mooring' in t:

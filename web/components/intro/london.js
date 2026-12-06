@@ -167,6 +167,8 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
   const far = new THREE.Mesh((real && real.farGeo) || new THREE.PlaneGeometry(60000, 60000), plainMaterial({ map: farTex, roughness: 0.95 }, 'far'));
   far.rotation.x = -Math.PI / 2;
   far.position.y = -0.4;
+  // drawn behind anything laid on it (the canals' strips beyond the map, city.js)
+  far.material.polygonOffset = true; far.material.polygonOffsetFactor = 1; far.material.polygonOffsetUnits = 4;
   group.add(far);
 
   // the Thames: the mapped river comes with the city (city.js); the hand-built city keeps a ribbon
@@ -394,8 +396,11 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
     if (d < R + 40 || ro() < 0.5) continue;
     if (riverTex ? real.inRiver(x, z, 50) : Math.abs(x - riverX(z)) < 170) continue;
     const h = 12 + Math.pow(ro(), 4) * 40;
-    m4.compose(new THREE.Vector3(x + (ro() - 0.5) * 30, 0, z + (ro() - 0.5) * 30), q0, new THREE.Vector3(35 + ro() * 35, h, 35 + ro() * 35));
-    outer.push([m4.clone(), new THREE.Color(ro() < 0.7 ? BRICK[Math.floor(ro() * 7)] : MOD[Math.floor(ro() * 4)])]);
+    const px = x + (ro() - 0.5) * 30, pz = z + (ro() - 0.5) * 30, sx = 35 + ro() * 35, sz = 35 + ro() * 35, col = new THREE.Color(ro() < 0.7 ? BRICK[Math.floor(ro() * 7)] : MOD[Math.floor(ro() * 4)]);
+    // off the canals beyond the map (drawn in full first, so every other box keeps its place and colour)
+    if (real && real.canalNear && real.canalNear(px - sx / 2, px + sx / 2, pz - sz / 2, pz + sz / 2)) continue;
+    m4.compose(new THREE.Vector3(px, 0, pz), q0, new THREE.Vector3(sx, h, sz));
+    outer.push([m4.clone(), col]);
   }
   inst(gbx, terraceMat, outer, false);
 

@@ -673,10 +673,18 @@ def river_foreshore(els, fr, water):
     return out
 
 
-def lock_gates(els, fr):
+def lock_gates(els, fr, site=None):
     """the canals' lock gates (OSM waterway=lock_gate: nodes on the canal's line, or ways drawn across it), within the
-    map: [x, z, ang] each (decimetres; ang the canal's direction there, milliradians). bridges.js finds the walls each
-    side and hangs a pair of mitre gates between them, with their balance beams out over the towpath."""
+    map: [x, z, ang] each (decimetres; ang the canal's direction there, milliradians, pointing downstream: OpenStreetMap
+    draws waterways the way they flow, so the canal line's own direction at the gate). bridges.js finds the walls each
+    side and hangs a pair of mitre gates between them, mitred upstream, with their balance beams out over the towpath."""
+    # UCL's map is the Overpass snapshot, which has no lock gates or canal lines: take those from the monthly extract
+    if site and os.path.exists(os.path.join(RAW, f'{RAW_OF(site)}.json.gz')):
+        have = {el['id'] for el in els}
+        try:
+            els = els + [el for el in load_seq(RAW_OF(site)) if el['id'] not in have and el.get('tags', {}).get('waterway') in ('lock_gate', 'canal', 'lock')]
+        except FileNotFoundError:
+            pass
     lines, out = [], []
     for el in els:
         t = el.get('tags', {})
@@ -714,14 +722,81 @@ def lock_gates(els, fr):
             if math.hypot(bx - ax, bz - az) < 1:
                 continue
             x, z = (ax + bx) / 2, (az + bz) / 2
-            # a gate drawn across the canal: the canal runs square to it
+            # a gate drawn across the canal: the canal runs square to it, and downstream as its line is drawn
             ang = math.atan2(bx - ax, -(bz - az))
+            la = along(x, z)
+            if la is not None and math.cos(la - ang) < 0:
+                ang += math.pi
+            ang = math.atan2(math.sin(ang), math.cos(ang))
         else:
             continue
         if ang is None or max(abs(x), abs(z)) > lim or any(math.hypot(x - sx, z - sz) < 3 for sx, sz in seen):
             continue
         seen.append((x, z))
         out += [q(x), q(z), int(round(ang * 1000))]
+    return out
+
+
+CANAL_R = 4600.0  # metres: the canals' runs beyond the map are kept out to this square (city.js draws them to 4.5 km)
+
+
+def canal_runs(site, fr):
+    """the canals' narrow runs beyond the map (the Regent's Canal past Camden, King's Cross and Islington, the Hertford
+    Union, the Limehouse Cut, the Grand Union to Paddington), from their mapped lines (waterway=canal; not the tunnels)
+    in the skyline extract and the site's own: [[width, x0, z0, x1, z1, ...], ...] (decimetres), each a run outside the
+    map's square (the map draws its own canals from their outlines) and within CANAL_R. city.js lays each one, out to 4.5 km
+    from the campus, as a strip of water on the far ground and keeps the outer city off it."""
+    els, seen = [], set()
+    for name in (RAW_OF(site), 'skyline'):
+        try:
+            for el in load_seq(name):
+                if el['type'] == 'way' and el.get('geometry') and el.get('tags', {}).get('waterway') == 'canal' and el['id'] not in seen:
+                    seen.add(el['id'])
+                    els.append(el)
+        except FileNotFoundError:
+            pass
+    D, R = DETAIL, CANAL_R
+    out = []
+    for el in els:
+        t = el['tags']
+        if t.get('tunnel') in ('yes', 'culvert', 'flooded', 'building_passage') or t.get('covered') == 'yes' or t.get('layer', '0').startswith('-'):
+            continue
+        w = num(t.get('width'))
+        w = min(30.0, max(6.0, w)) if w else (8.0 if t.get('lock') == 'yes' else 13.0)
+        pts = ring_pts(el['geometry'], fr)
+        # cut each segment where it crosses the map's square or the outer one, and keep the pieces between
+        runs, cur = [], []
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            ts = {0.0, 1.0}
+            for c in (D, -D, R, -R):
+                if (ax - c) * (bx - c) < 0:
+                    ts.add((c - ax) / (bx - ax))
+                if (az - c) * (bz - c) < 0:
+                    ts.add((c - az) / (bz - az))
+            ts = sorted(ts)
+            for t0, t1 in zip(ts, ts[1:]):
+                p0 = (ax + (bx - ax) * t0, az + (bz - az) * t0)
+                p1 = (ax + (bx - ax) * t1, az + (bz - az) * t1)
+                mx, mz = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
+                if max(abs(mx), abs(mz)) > D and max(abs(mx), abs(mz)) < R:
+                    if cur and math.hypot(cur[-1][0] - p0[0], cur[-1][1] - p0[1]) < 0.01:
+                        cur.append(p1)
+                    else:
+                        if len(cur) >= 2:
+                            runs.append(cur)
+                        cur = [p0, p1]
+                elif len(cur) >= 2:
+                    runs.append(cur)
+                    cur = []
+        if len(cur) >= 2:
+            runs.append(cur)
+        for r in runs:
+            # about half a pixel: a metre near the map, more beyond
+            far = min(math.hypot(*p) for p in r)
+            r = dp(r, max(1.0, far / 2500))
+            if sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(r, r[1:])) < 8:
+                continue
+            out.append([int(round(w * 10))] + flat(r))
     return out
 
 
@@ -1589,20 +1664,21 @@ def bake(site):
     odocks = outer_docks(fr)
     piers = river_piers(fr, water)
     shore = river_foreshore(els, fr, water)
-    locks = lock_gates(els, fr)
+    locks = lock_gates(els, fr, site)
+    canals = canal_runs(site, fr)
     water = thin_far(water)
     data = {
         'v': 1, 'site': site, 'attribution': '© OpenStreetMap contributors', 'licence': 'ODbL',
         'frame': {'lat0': fr.lat0, 'lon0': fr.lon0, 'rot': fr.rot, 'dx': fr.dx, 'dz': fr.dz},
         'landmarks': landmarks, 'b': out_b, 'e': ''.join(str(e) for e in eras), 'ef': ef, 'r': roads, 'a': areas, 'rl': rails, 't': trees, 'sf': sf, 'sky': sky, 'river': river,
         'rv': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in water], 'bg': bridges, 'dk': docks,
-        'od': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in odocks], 'pr': piers, 'fs': shore, 'lk': locks,
+        'od': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in odocks], 'pr': piers, 'fs': shore, 'lk': locks, 'cn': canals,
     }
     p = os.path.join(OUT, f'{site}.json')
     with open(p, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
     rep = {'site': site, 'buildings': len(out_b), 'heights': stats, 'styles': style_n, 'roads': len(roads), 'areas': len(areas), 'rails': len(rails),
-           'trees': len(trees) // 3, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'lock_gates': len(locks) // 3, 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
+           'trees': len(trees) // 3, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'lock_gates': len(locks) // 3, 'canal_runs': [len(canals), round(sum(math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]) for c in canals for i in range(1, len(c) - 3, 2)) / 10)], 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
     print(json.dumps(rep, indent=1))
     return rep
 
