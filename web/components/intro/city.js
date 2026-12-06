@@ -1829,24 +1829,29 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         if (i) { const v = v0 + 2 * i; I.push(v - 2, v, v - 1, v - 1, v, v + 1); }
       }
     };
+    // out to CANAL_FAR from the campus: beyond, a canal is under a pixel deep from the intro's heights (13 m of water
+    // seen at 6 degrees from 4.5 km is about a metre), so neither drawn nor kept clear
+    const CANAL_FAR = mobile ? 3200 : 4500;
     data.cn.forEach((c) => {
       const hw = c[0] / 20, pts = dec(c.slice(1));
       let run = [];
-      for (let i = 0; i < pts.length; i++) {
-        const [x, z] = pts[i];
-        // each segment split at 40 m, so a run stops near where it meets the river or a dock
-        if (i) {
-          const [xa, za] = pts[i - 1], L = Math.hypot(x - xa, z - za), m = Math.max(1, Math.ceil(L / 40));
-          for (let j = 1; j <= m; j++) {
-            const px = xa + ((x - xa) * j) / m, pz = za + ((z - za) * j) / m, qx = xa + ((x - xa) * (j - 0.5)) / m, qz = za + ((z - za) * (j - 0.5)) / m;
-            if (wetAt(qx, qz)) { strip(run, hw); run = []; continue; }
-            if (!run.length) run.push([xa + ((x - xa) * (j - 1)) / m, za + ((z - za) * (j - 1)) / m]);
-            run.push([px, pz]);
-            canalSegs.push([run[run.length - 2][0], run[run.length - 2][1], px, pz, hw]);
+      const end = () => { strip(run, hw); for (let i = 1; i < run.length; i++) canalSegs.push([run[i - 1][0], run[i - 1][1], run[i][0], run[i][1], hw]); run = []; };
+      for (let i = 1; i < pts.length; i++) {
+        // each segment tested every 40 m, so a run stops near where it meets the river or a dock, or goes out of
+        // range; its vertices only where it bends or stops
+        const [x, z] = pts[i], [xa, za] = pts[i - 1], L = Math.hypot(x - xa, z - za), m = Math.max(1, Math.ceil(L / 40));
+        for (let j = 1; j <= m; j++) {
+          const qx = xa + ((x - xa) * (j - 0.5)) / m, qz = za + ((z - za) * (j - 0.5)) / m;
+          if (Math.hypot(qx, qz) > CANAL_FAR || wetAt(qx, qz)) {
+            const e = [xa + ((x - xa) * (j - 1)) / m, za + ((z - za) * (j - 1)) / m], l = run[run.length - 1];
+            if (l && Math.hypot(l[0] - e[0], l[1] - e[1]) > 0.01) run.push(e);
+            end(); continue;
           }
+          if (!run.length) run.push([xa + ((x - xa) * (j - 1)) / m, za + ((z - za) * (j - 1)) / m]);
         }
+        if (run.length) run.push([x, z]);
       }
-      strip(run, hw);
+      end();
     });
     if (I.length) {
       const g = new THREE.BufferGeometry();
