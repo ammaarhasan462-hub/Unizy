@@ -4,6 +4,11 @@
 // Signed-in students who open unizy.uk fresh (typed, bookmarked, from a link elsewhere) go straight to their dashboard.
 // Clicking Home from inside Unizy, reloading, going back, or ?home=1 still shows the homepage.
 //
+// Society code links (unizy.uk/?code=RUMSISOC, as sent to societies) skip the homepage: signed-out visitors go straight
+// to sign-up with the code applied (/signup?code=…&ref=society, the same page as /join/CODE), and signed-in students
+// go to /dashboard?code=…, which switches Pro on. A ?ref= on the link is kept. The homepage's "Got a society code?" box
+// is still there for typing a code in by hand (/code).
+//
 // html.lite = the simple homepage (the phone layout, no moving backgrounds or idle animation), for slower machines:
 // 4 or fewer CPU threads, 4 GB of memory or less, data saver, or reduced motion. The homepage can also switch itself
 // to it if scrolling turns out slow (components/Boot.jsx, stored as unizy:lite = auto). The footer's "Simple version"
@@ -19,6 +24,7 @@ export const LITE = 'unizy:lite';
 export const INTRO_BOOT = `(function(){try{var d=document.documentElement,q=location.search,n=navigator,ls=null;
 try{ls=window.localStorage}catch(e){}
 var authed=false;try{var s=JSON.parse(ls.getItem('unizy.session')||'null');authed=!!(s&&s.access_token)}catch(e){}
+var cm=/[?&]code=([^&#]*)/.exec(q);if(cm&&location.pathname==='/'){var cv=cm[1];try{cv=decodeURIComponent(cv)}catch(e){}cv=cv.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20);if(cv.length>=3){var rf=/[?&]ref=([A-Za-z0-9_-]{1,24})/.exec(q);d.style.display='none';location.replace(authed?'/dashboard?code='+cv:'/signup?code='+cv+'&ref='+(rf?rf[1]:'society'));return}}
 var nav='';try{nav=performance.getEntriesByType('navigation')[0].type}catch(e){}
 var same=false;try{same=!!document.referrer&&new URL(document.referrer).host===location.host}catch(e){}
 if(authed&&nav==='navigate'&&!same&&location.pathname==='/'&&!location.hash&&!/[?&](home|code|intro)=/.test(q)){d.style.display='none';location.replace('/dashboard');return}

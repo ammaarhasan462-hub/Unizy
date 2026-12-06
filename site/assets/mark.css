@@ -1037,3 +1037,53 @@ html.mk-lock{overflow:hidden}
   .mk-myql li{flex-wrap:wrap}.mk-myql li .btn{margin-left:auto}
 }
 .mk-drill .btn .arr,.mk-nb .btn .arr{margin-left:8px}
+
+/* Daily progress on a module page (Dec 2026): a bar per day for the last 14 days */
+.mk-daily .mk-dhead{display:flex;align-items:baseline;justify-content:space-between;gap:6px 14px;flex-wrap:wrap}
+.mk-daily .mk-dhead h2{margin:0}
+.mk-daily .mk-dhead span{font-size:14px;color:var(--muted)}
+.mk-daily .mk-dhead b{color:var(--ink)}
+.mk-days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:5px;align-items:end;margin-top:14px}
+.mk-day{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.mk-day .v{font-size:11px;font-weight:700;line-height:14px;height:14px;color:var(--ink)}
+.mk-day .b{position:relative;display:block;width:100%;max-width:28px;height:86px;border-radius:6px;background:#EEF0EC;overflow:hidden}
+.mk-day .b i{position:absolute;left:0;right:0;bottom:0;border-radius:6px;background:#3E6B5C}
+.mk-day.mid .b i{background:#C99A2E}
+.mk-day.lo .b i{background:#C0553F}
+.mk-day .d{font-size:11px;line-height:1;color:var(--muted)}
+.mk-day.today .d{font-weight:700;color:var(--ink)}
+@media (max-width:480px){.mk-days{gap:3px}.mk-day .v{font-size:10px}.mk-day .b{height:70px}}
+
+/* Your own cards: add, edit, share (Dec 2026) */
+.cd-add{display:flex;flex-direction:column;gap:6px;background:var(--paper);border-radius:12px;padding:12px}
+.cd-add textarea{font:inherit;font-size:15px;padding:10px 12px;border:1.5px solid #C8D1CB;border-radius:10px;background:#fff;color:var(--ink);resize:vertical}
+.cd-add textarea:focus{outline:3px solid #E8DCC0;outline-offset:1px;border-color:var(--ink)}
+.cd-add .mk-lab{margin:4px 0 0}
+.cd-add .mk-check{font-size:14px}
+.cd-fmsg:empty{display:none}
+.cd-list li.cd-editing{display:block;padding:0;background:none}
+.cd-ca{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.cd-lk{background:none;border:0;padding:4px 2px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cd-sh{font-size:12.5px;font-weight:600;color:#2E7D32}
+@media (max-width:600px){.cd-list li{grid-template-columns:1fr auto}.cd-list li .cd-due{display:none}}
+/* Suggest a fix on a ready-made card */
+.lx-fixl{margin:10px 0 0;text-align:center}
+.lx-fixb{background:none;border:0;font:inherit;font-size:13.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.lx-fixmsg{margin:10px 0 0;text-align:center;font-size:14px;color:#2E7D32}
+.lx-fix{display:flex;flex-direction:column;gap:6px;margin-top:12px;text-align:left}
+.lx-fix textarea{font:inherit;font-size:15px;padding:10px 12px;border:1.5px solid #C8D1CB;border-radius:10px;background:#fff;color:var(--ink);resize:vertical}
+/* Add your own module */
+.mk-own{margin:10px 0 0}
+.mk-ownb{background:none;border:0;padding:4px 0;font:inherit;font-size:15px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.mk-ownf{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.mk-ownf h3{margin:0}
+.mk-ownf input{font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid #C8D1CB;border-radius:10px;background:#fff;color:var(--ink)}
+.mk-ownf [data-ownmsg]:empty{display:none}
+/* Owner's review list */
+.sg-list{list-style:none;margin:6px 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
+.sg-list li{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start;background:var(--paper);border-radius:10px;padding:10px 12px}
+.sg-list p{margin:2px 0 0;font-size:14px}
+.sg-f{display:block;margin-top:4px}
+.sg-tag{font-style:normal;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#8A5E1E}
+.sg-acts{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:600px){.sg-list li{grid-template-columns:1fr}}

@@ -272,7 +272,9 @@
     searchTimer = setTimeout(function () {
       var seq = ++searchSeq, t = term.replace(/[%*,()]/g, ' ').trim();
       var filt = (/^[A-Za-z]{4}\d{0,5}$/.test(t) || /^[A-Za-z]{2,4}\d[0-9A-Za-z]{0,4}$/.test(t) || /^[0-7][A-Za-z]{1,4}[0-9A-Za-z]{0,5}$/.test(t)) ? 'code=ilike.' + encodeURIComponent(t.toUpperCase() + '*') : 'or=(title.ilike.*' + encodeURIComponent(t) + '*,code.ilike.*' + encodeURIComponent(t) + '*,department.ilike.*' + encodeURIComponent(t) + '*)';
-      rest('ucl_modules?select=code,title,level,credits,ects,department,uni' + (listUni() ? '&uni=eq.' + listUni() : '') + '&' + filt + (state.ug ? '&level=lte.6' : '') + '&order=level.asc,code.asc&limit=40').then(function (rows) {
+      var sq = 'ucl_modules?select=code,title,level,credits,ects,department,uni' + (listUni() ? '&uni=eq.' + listUni() : '') + '&' + filt + (state.ug ? '&level=lte.6' : '') + '&order=level.asc,code.asc&limit=40';
+      // modules students added (crowd_cards.sql) stay out of search until they're checked
+      rest(sq + '&pending=is.false').catch(function () { return rest(sq); }).then(function (rows) {
         if (seq !== searchSeq) return;
         state.searching = false; state.results = rows || []; renderList();
       }).catch(function () { if (seq === searchSeq) { state.searching = false; state.results = null; renderList(); } });
@@ -843,13 +845,45 @@
     if (!items.length) {
       if (state.searching) return '<p class="mk-hint">Searching…</p>';
       if (state.results === null) return '<p class="mk-err">Couldn’t search just now. Try again.</p>';
-      return '<p class="mk-hint">No ' + (listUni() ? UNIS[listUni()].short + ' ' : '') + 'modules match that. Try the module code from your timetable' + (listUni() === 'ucl' ? ' or Moodle' : '') + '.</p>';
+      return '<p class="mk-hint">No ' + (listUni() ? UNIS[listUni()].short + ' ' : '') + 'modules match that. Try the module code from your timetable' + (listUni() === 'ucl' ? ' or Moodle' : '') + '.</p>' + ownModHtml(q);
     }
     return '<ul class="mk-results">' + items.map(function (m) {
       var meta = m.pack ? (!listUni() && UNIS[m.uni] ? UNIS[m.uni].short + ' · ' : '') + '<b class="mk-packb">Full pack</b> · ' + m.pack + ' questions'
         : (!listUni() && UNIS[m.uni] ? UNIS[m.uni].short + ' · ' : '') + esc(m.department || '') + ' · ' + esc(levelName(m.level)) + (m.credits ? ' · ' + m.credits + ' credits' : m.ects ? ' · ' + m.ects + ' ECTS' : '') + (m.status ? ' · ' + esc(m.status) : '') + (isPack(m.code) ? ' · <b class="mk-packb">Full pack</b>' : '');
       return '<li><a href="/modules/' + m.code + '" data-code="' + m.code + '"><span class="mk-code">' + esc(m.code) + '</span><span class="mk-title">' + esc(m.title) + '</span><span class="mk-meta">' + meta + '</span></a></li>';
-    }).join('') + '</ul>' + (state.searching ? '<p class="mk-hint">Searching all modules…</p>' : state.results === null ? '<p class="mk-err">Couldn’t search the full list just now.</p>' : '');
+    }).join('') + '</ul>' + (state.searching ? '<p class="mk-hint">Searching all modules…</p>' : state.results === null ? '<p class="mk-err">Couldn’t search the full list just now.</p>' : ownModHtml(q, true));
+  }
+  // Can't find your module? (dashboard only, signed in): add it yourself with its code and name. It's in your modules at
+  // once and its questions are written the first time you open it; others find it once it's checked (crowd_cards.sql).
+  function ownModHtml(q, small) {
+    if (!HOOKS || !HOOKS.addOwn || !getSession() || !listUni()) return '';
+    if (!state.ownOpen) return '<p class="mk-own"><button type="button" class="mk-ownb" data-act="ownopen">' + (small ? 'Not in the list? Add your module' : 'Add ' + esc(/^[A-Za-z]{2,}\d/.test(q.trim()) ? q.trim().toUpperCase() : 'your module') + ' yourself') + '</button></p>';
+    var guessCode = /^[A-Za-z0-9]{3,12}$/.test(q.trim()) && /\d/.test(q) ? q.trim().toUpperCase() : '';
+    return '<form class="mk-card mk-ownf" data-ownf="1"><h3>Add your module</h3><p class="mk-fine">Use the code and name from your timetable or ' + (listUni() === 'ucl' ? 'Moodle' : 'module page') + '. It goes straight into your modules.</p>' +
+      '<label class="mk-lab" for="own-code">Module code</label><input id="own-code" name="code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="e.g. ECON0013" value="' + esc(guessCode) + '">' +
+      '<label class="mk-lab" for="own-title">Module name</label><input id="own-title" name="title" maxlength="140" autocomplete="off" placeholder="e.g. Microeconomics" value="' + esc(guessCode ? '' : q.trim()) + '">' +
+      '<div class="mk-row start"><button type="submit" class="btn primary">Add module</button><button type="button" class="btn line" data-act="ownclose">Cancel</button></div><p class="mk-fine" data-ownmsg role="status"></p></form>';
+  }
+  // Daily progress (Dec 2026, from student feedback): what the student got on each of the last 14 days they studied this
+  // module, as a bar per day (UnizyStudy.daily: quick recall / multiple choice as the share right, marked answers by mark).
+  var DAY_FMT = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' };
+  function dailyHtml() {
+    if (!state.attempts || (!state.attempts.length && !(state.recalls || []).length)) return '';
+    var D = ST.daily(state.recalls || [], state.attempts, 14), on = D.filter(function (d) { return d.pct != null; }), today = D[D.length - 1];
+    var lastWk = on.filter(function (d) { return D.indexOf(d) >= 7; }), wk = lastWk.length ? Math.round(lastWk.reduce(function (s, d) { return s + d.pct; }, 0) / lastWk.length) : null;
+    var head = today.pct != null ? 'Today <b>' + today.pct + '%</b>' : on.length ? 'Last studied ' + esc(on[on.length - 1].date.toLocaleDateString('en-GB', DAY_FMT)) : 'Nothing in the last 2 weeks';
+    var col = function (d, i) {
+      var lab = d.date.toLocaleDateString('en-GB', DAY_FMT), bits = [];
+      if (d.tries) bits.push(d.got + ' of ' + d.tries + ' right');
+      if (d.marked) bits.push(d.marked + ' answer' + (d.marked === 1 ? '' : 's') + ' marked, about ' + d.mark);
+      var say = lab + ': ' + (d.pct == null ? 'no practice' : d.pct + '% (' + bits.join('; ') + ')');
+      var cls = d.pct == null ? ' off' : d.pct >= 70 ? ' hi' : d.pct >= 40 ? ' mid' : ' lo';
+      return '<div class="mk-day' + cls + (i === D.length - 1 ? ' today' : '') + '" role="listitem" aria-label="' + esc(say) + '" title="' + esc(say) + '">' +
+        '<span class="v">' + (d.pct == null ? '' : d.pct) + '</span><span class="b"><i style="height:' + (d.pct == null ? 0 : Math.max(4, d.pct)) + '%"></i></span><span class="d">' + d.dow + '</span></div>';
+    };
+    return '<section class="mk-card mk-daily"><div class="mk-dhead"><h2>Daily progress</h2><span>' + head + (wk != null ? ' · This week <b>' + wk + '%</b>' : '') + '</span></div>' +
+      '<p class="mk-fine">What you got each day you studied ' + esc(state.mod.code) + ': the share of questions right, and marked answers by their mark.</p>' +
+      '<div class="mk-days" role="list" aria-label="Your score each day, last 14 days">' + D.map(col).join('') + '</div></section>';
   }
   function bar(pct, cls) { return '<span class="mk-bar' + (cls ? ' ' + cls : '') + '" role="img" aria-label="' + pct + '% mastered"><i style="width:' + Math.max(0, Math.min(100, pct)) + '%"></i></span>'; }
   function examRow(m) {
@@ -875,6 +909,7 @@
     if (SHOW_PARSE && HOOKS && signed) html += '<div class="mk-wmode" role="tablist" aria-label="Workspace mode">' + [['study', 'Study mode', 'Structured topics and practice'], ['parse', 'Parse mode', 'Drop slides, transcripts or notes']].map(function (w) { return '<button type="button" role="tab" data-wmode="' + w[0] + '" aria-selected="' + (state.wmode === w[0]) + '"><b>' + w[1] + '</b><span>' + w[2] + '</span></button>'; }).join('') + '</div>';
     if (SHOW_PARSE && HOOKS && signed && state.wmode === 'parse') return html + parseHtml();
     if (mm && signed) html += '<section class="mk-mastery"><div><b>' + mm.pct + '%</b><span>mastered</span></div>' + bar(mm.pct, 'big') + '<p>' + mm.started + ' of ' + mm.total + ' topics started. ' + (isMed() && instQs().length ? 'Mastery is the share of each topic’s questions you got right on your latest try.' : 'Mastery grows with quick recall and marked answers; a First on the First-class questions takes a topic to 100%.') + '</p></section>';
+    if (signed) html += dailyHtml();
     if (SHOW_PARSE && HOOKS && signed) html += unitsHtml(true);
     html += mapHtml();
     html += myqHtml() + papersHtml() + slidesHtml();
@@ -1010,13 +1045,13 @@
       if (getSession()) rest('review_cards?on_conflict=user_id,code,front', { method: 'POST', auth: true, prefer: 'resolution=ignore-duplicates,return=minimal', body: { user_id: uid(), code: code, topic_pos: c.tp, front: c.f.slice(0, 600), back: c.b.slice(0, 1200) } }).then(changed).catch(function () {});
     }
     knownSet(code, kn); track(know ? 'fc_know' : 'fc_learning');
-    if (L.i + 1 >= L.cards.length) L.done = true; else { L.i++; L.flip = false; }
+    if (L.i + 1 >= L.cards.length) L.done = true; else { L.i++; L.flip = false; L.fix = false; }
     learnRender();
   }
   function learnRender() {
     var L = state.learn; if (!L) return;
     var el = document.getElementById('mk-learn');
-    if (!el) { el = document.createElement('div'); el.id = 'mk-learn'; el.className = 'lx'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); el.addEventListener('click', learnClick); }
+    if (!el) { el = document.createElement('div'); el.id = 'mk-learn'; el.className = 'lx'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); el.addEventListener('click', learnClick); el.addEventListener('submit', learnFixSubmit); }
     document.documentElement.classList.add('mk-lock');
     var m = state.mod, where = L.pos === 'all' ? 'All topics' : 'Topic ' + (L.pos + 1) + ': ' + topicTitle(L.pos);
     var head = '<div class="lx-top"><div class="lx-where"><b>' + esc(m.code) + ' flashcards</b><span>' + esc(where) + '</span></div><button type="button" class="lx-x" data-lx="close" aria-label="Close flashcards">×</button></div>';
@@ -1038,8 +1073,27 @@
         (L.flip ? '<div class="lx-btns"><button type="button" class="lx-b lx-no" data-lx="no" title="Keyboard: 1"><b>Still learning</b><span>Goes in your deck</span></button><button type="button" class="lx-b lx-yes" data-lx="yes" title="Keyboard: 2"><b>Know it</b><span>Next card</span></button></div>'
           : '<div class="lx-btns"><button type="button" class="btn primary lx-show" data-lx="flip">Show answer</button></div>');
     }
+    if (!L.done) html += fixHtml(L);
     el.innerHTML = '<div class="lx-box">' + html + '</div>';
     var f = el.querySelector(L.done ? '.lx-acts .btn' : (L.flip ? '.lx-yes' : '.lx-show')); if (f) try { f.focus({ preventScroll: true }); } catch (e) {}
+  }
+  // Spotted a mistake on one of the module's ready-made cards? Suggest a fix (rpc/suggest_card with p_target). It's
+  // checked before the card changes for everyone (supabase/sql/crowd_cards.sql).
+  function fixHtml(L) {
+    var c = L.cards[L.i]; if (!c || !L.flip || c.k.charAt(0) !== 'c' || !getSession()) return '';
+    if (L.fixMsg && L.fixMsg.k === c.k) return '<p class="lx-fixmsg" role="status">' + esc(L.fixMsg.t) + '</p>';
+    if (!L.fix) return '<p class="lx-fixl"><button type="button" class="lx-fixb" data-lx="fix">Spotted a mistake? Suggest a fix</button></p>';
+    return '<form class="lx-fix" data-lxfix="1"><label class="mk-lab" for="lx-ff">Front</label><textarea id="lx-ff" name="front" rows="2" maxlength="600">' + esc(c.f) + '</textarea>' +
+      '<label class="mk-lab" for="lx-fb">Back</label><textarea id="lx-fb" name="back" rows="3" maxlength="1200">' + esc(c.b) + '</textarea>' +
+      '<div class="mk-row start"><button type="submit" class="btn primary small">Send fix</button><button type="button" class="btn line small" data-lx="fixx">Cancel</button></div></form>';
+  }
+  function learnFixSubmit(e) {
+    var L = state.learn, f = e.target; if (!L || !f.hasAttribute || !f.hasAttribute('data-lxfix')) return;
+    e.preventDefault();
+    var c = L.cards[L.i], btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
+    rest('rpc/suggest_card', { method: 'POST', auth: true, body: { p_code: state.mod.code, p_front: f.front.value, p_back: f.back.value, p_target: +c.k.slice(1) } })
+      .then(function (d) { return d || {}; }, function () { return { ok: false, message: 'Couldn’t send that just now. Try again later.' }; })
+      .then(function (d) { if (state.learn !== L) return; L.fix = false; L.fixMsg = { k: c.k, t: d.message || (d.ok ? 'Thanks, sent.' : 'Couldn’t send that.') }; if (d.ok) track('card_fix'); learnRender(); });
   }
   function learnClick(e) {
     var L = state.learn; if (!L) return;
@@ -1048,13 +1102,16 @@
     var k = b.getAttribute('data-lx');
     if (k === 'close') learnClose();
     else if (k === 'flip') { L.flip = !L.flip; learnRender(); }
+    else if (k === 'fix') { L.fix = true; learnRender(); var t = document.getElementById('lx-ff'); if (t) t.focus(); }
+    else if (k === 'fixx') { L.fix = false; learnRender(); }
     else if (k === 'yes' || k === 'no') learnAnswer(k === 'yes');
     else if (k === 'again') learnOpen(L.pos, L.learning.slice());
     else if (k === 'next') { var np = +b.getAttribute('data-pos'); state.open[np] = true; learnOpen(np); }
   }
   document.addEventListener('keydown', function (e) {
     var L = state.learn; if (!L) return;
-    if (e.key === 'Escape') { e.preventDefault(); learnClose(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); if (L.fix) { L.fix = false; learnRender(); } else learnClose(); return; }
+    if (/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return; // typing a fix
     if (L.done || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === ' ' || e.key === 'Enter') { if (e.target.closest && e.target.closest('.lx-b')) return; e.preventDefault(); L.flip = !L.flip; learnRender(); }
     else if (L.flip && (e.key === '1' || e.key === 'ArrowLeft')) { e.preventDefault(); learnAnswer(false); }
@@ -1492,6 +1549,8 @@
     if (a.hasAttribute('data-pick')) { var pq = (state.questions || []).filter(function (x) { return x.id === a.getAttribute('data-qid'); })[0]; answerInst(pq, a.getAttribute('data-pick')); render(); var nb = document.getElementById('mk-qznext'); if (nb) nb.focus(); return; }
     if (a.hasAttribute('data-over')) { var oq = (state.questions || []).filter(function (x) { return x.id === a.getAttribute('data-over'); })[0]; answerInst(oq, null, true); render(); return; }
     var act = a.getAttribute('data-act');
+    if (act === 'ownopen') { state.ownOpen = true; renderList(); var oc = document.getElementById('own-code'); if (oc) oc.focus(); return; }
+    if (act === 'ownclose') { state.ownOpen = false; renderList(); return; }
     if (act === 'learn') { var lp2 = a.getAttribute('data-pos'); learnOpen(lp2 === 'all' ? 'all' : +lp2); return; }
     if (act === 'quiz') { startQuiz(null); return; }
     if (act === 'tquiz') { startQuiz(+a.getAttribute('data-pos')); return; }
@@ -1518,6 +1577,20 @@
     else if (act === 'uclear') { if (confirm('Remove these study units? Flashcards already in your deck stay there.')) { unitsSet(state.mod.code, null); render(); } }
   });
   root.addEventListener('submit', function (e) {
+    var of = e.target.closest && e.target.closest('form[data-ownf]');
+    if (of) {
+      e.preventDefault();
+      var oc = of.code.value.trim(), ot = of.title.value.trim(), om = of.querySelector('[data-ownmsg]'), ob = of.querySelector('button[type=submit]');
+      if (!/^[A-Za-z0-9 ]{3,14}$/.test(oc)) { om.textContent = 'Enter the module code, like ECON0013.'; of.code.focus(); return; }
+      if (ot.length < 3) { om.textContent = 'Enter the module’s full name.'; of.title.focus(); return; }
+      ob.disabled = true; om.textContent = 'Adding…';
+      HOOKS.addOwn(oc, ot).then(function (d) {
+        if (!d.ok) { ob.disabled = false; om.textContent = d.message || 'Couldn’t add that module. Try again.'; return; }
+        state.ownOpen = false; om.textContent = d.message || 'Added.';
+        go({ m: d.code });
+      });
+      return;
+    }
     var vf = e.target.closest && e.target.closest('form[data-vsa]');
     if (vf) {
       e.preventDefault();

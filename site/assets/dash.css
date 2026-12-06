@@ -390,3 +390,14 @@ html[data-uni="lse"] body.dbx{--brand:#1C1C1C;--brand-d:#000;--link:#A3161B;--so
   --bg:#F7F6F6;--side:#F1EEEE;--side-ln:#E4DDDD;--side-ln2:#E0D8D8;--sel-ln:#D8CDCD;--home-ic:#EDDADB;--nx1:#141414;--nx2:#262626;--nx3:#8E1A1F;--nxq:#F3EEEE}
 html[data-uni="kcl"] body.dbx{--brand:#1E2A3D;--brand-d:#121925;--link:#B81C15;--soft:#F7E5E3;--hov:#F7F6F4;--gold:#FADAD7;--gold-h:#FDE9E7;--accent:#E2231A;
   --bg:#F6F5F3;--side:#EFEDEA;--side-ln:#E1DDD8;--side-ln2:#DDD8D2;--sel-ln:#D3CDC6;--home-ic:#E6E1DB;--nx1:#121925;--nx2:#1E2A3D;--nx3:#B81C15;--nxq:#F1EFEC}
+
+/* My modules: the last 7 days as small bars (Dec 2026) */
+.hm-days{display:flex;align-items:flex-end;gap:10px;margin-top:2px}
+.hm-dlab{font-size:12.5px;color:var(--mu);white-space:nowrap}
+.hm-dbars{display:flex;align-items:flex-end;gap:4px}
+.hm-dd{display:flex;flex-direction:column;align-items:center;gap:3px}
+.hm-dd .t{display:block;width:12px;height:28px;border-radius:3px;background:#ECF0EC;position:relative;overflow:hidden}
+.hm-dd .t i{position:absolute;left:0;right:0;bottom:0;border-radius:3px;background:#3E6B5C}
+.hm-dd.mid .t i{background:#C99A2E}
+.hm-dd.lo .t i{background:#C0553F}
+.hm-dd b{font-size:10px;font-weight:600;color:var(--mu);line-height:1}
