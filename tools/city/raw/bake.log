@@ -21,13 +21,13 @@
  "areas": 1267,
  "rails": 404,
  "trees": 3819,
- "shop_points": 5036,
+ "shop_points": 5034,
  "shopfronts": [
-  2300,
+  2299,
   1576,
-  498,
+  499,
   387,
-  221
+  220
  ],
  "eras": [
   3252,
@@ -95,7 +95,7 @@
    2634.4
   ]
  },
- "bytes": 2755570,
+ "bytes": 2755562,
  "wilkins": {
   "x": [
    -71.1,
@@ -205,11 +205,11 @@
  "areas": 1259,
  "rails": 94,
  "trees": 2831,
- "shop_points": 2984,
+ "shop_points": 2983,
  "shopfronts": [
-  906,
+  905,
   414,
-  148,
+  147,
   165,
   39
  ],
@@ -227,11 +227,11 @@
   "type": 7975
  },
  "fronts": [
-  8788,
+  8789,
   896,
-  2438
+  2437
  ],
- "shopfront_fill": 154,
+ "shopfront_fill": 153,
  "skyline": 1771,
  "river_polys": 10,
  "docks": 0,
@@ -284,7 +284,7 @@
    6692.8
   ]
  },
- "bytes": 2332574,
+ "bytes": 2332556,
  "anchor": [
   "Queen's Tower",
   51.498354,
@@ -389,25 +389,25 @@
  "buildings": 10529,
  "heights": {
   "h": 95,
-  "lv": 5805,
+  "lv": 5804,
   "guess": 408,
-  "lidar": 4221
+  "lidar": 4222
  },
  "styles": {
-  "stock": 6694,
+  "stock": 6692,
   "church": 74,
-  "concrete": 650,
+  "concrete": 652,
   "stone": 123,
   "redbrick": 2124,
   "glass": 222,
   "stucco": 135,
   "shed": 507
  },
- "roads": 12659,
+ "roads": 12658,
  "areas": 4341,
  "rails": 287,
  "trees": 2485,
- "shop_points": 1124,
+ "shop_points": 1125,
  "shopfronts": [
   626,
   314,
@@ -418,20 +418,20 @@
  "eras": [
   2016,
   167,
-  7639,
+  7637,
   54,
-  653
+  655
  ],
  "era_by": {
   "own": 31,
-  "street": 2424,
+  "street": 2422,
   "neighbours": 18,
-  "type": 7202
+  "type": 7204
  },
  "fronts": [
   1038,
   7694,
-  1219
+  1206
  ],
  "shopfront_fill": 104,
  "skyline": 1732,
@@ -484,7 +484,7 @@
    -2743.8
   ]
  },
- "bytes": 2480087,
+ "bytes": 2479774,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -506,24 +506,24 @@
 }
 {
  "site": "lse",
- "buildings": 13549,
+ "buildings": 13545,
  "heights": {
-  "h": 1986,
-  "lv": 6820,
+  "h": 1982,
+  "lv": 6818,
   "guess": 221,
-  "lidar": 4522
+  "lidar": 4524
  },
  "styles": {
   "church": 156,
-  "glass": 991,
+  "glass": 988,
   "concrete": 1070,
   "stock": 7111,
   "stone": 1342,
-  "redbrick": 1378,
+  "redbrick": 1377,
   "stucco": 1103,
   "shed": 398
  },
- "roads": 22416,
+ "roads": 22412,
  "areas": 2123,
  "rails": 371,
  "trees": 6275,
@@ -531,27 +531,27 @@
  "shopfronts": [
   1682,
   1608,
-  593,
-  411,
-  204
+  594,
+  410,
+  203
  ],
  "eras": [
-  4009,
-  6292,
-  1589,
+  4005,
+  6294,
+  1588,
   792,
-  867
+  866
  ],
  "era_by": {
   "own": 1209,
-  "street": 2736,
-  "neighbours": 458,
+  "street": 2737,
+  "neighbours": 456,
   "type": 7419
  },
  "fronts": [
-  4796,
+  4797,
   404,
-  3300
+  3302
  ],
  "shopfront_fill": 465,
  "skyline": 1487,
@@ -602,7 +602,7 @@
    2509.8
   ]
  },
- "bytes": 3099194,
+ "bytes": 3098830,
  "anchor": [
   "Old Building",
   51.51432,
@@ -684,24 +684,24 @@
 }
 {
  "site": "kcl",
- "buildings": 13430,
+ "buildings": 13426,
  "heights": {
-  "h": 2316,
-  "lv": 6286,
+  "h": 2312,
+  "lv": 6284,
   "guess": 223,
-  "lidar": 4605
+  "lidar": 4607
  },
  "styles": {
   "church": 283,
-  "glass": 1065,
+  "glass": 1062,
   "concrete": 1114,
   "stock": 6629,
   "stucco": 1134,
-  "redbrick": 1360,
+  "redbrick": 1359,
   "stone": 1451,
   "shed": 394
  },
- "roads": 21329,
+ "roads": 21325,
  "areas": 1972,
  "rails": 430,
  "trees": 6489,
@@ -709,27 +709,27 @@
  "shopfronts": [
   1575,
   1556,
-  573,
-  390,
-  202
+  574,
+  389,
+  201
  ],
  "eras": [
-  4246,
-  5886,
-  1541,
+  4242,
+  5888,
+  1540,
   864,
-  893
+  892
  ],
  "era_by": {
   "own": 1311,
-  "street": 2543,
-  "neighbours": 550,
+  "street": 2544,
+  "neighbours": 548,
   "type": 7084
  },
  "fronts": [
-  4361,
+  4362,
   355,
-  3112
+  3114
  ],
  "shopfront_fill": 443,
  "skyline": 1444,
@@ -780,7 +780,7 @@
    2476.0
   ]
  },
- "bytes": 3039650,
+ "bytes": 3039285,
  "anchor": [
   "King's Building",
   51.51153,
