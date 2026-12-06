@@ -100,7 +100,7 @@ const N_PACKS = PACKS.length;
 // rpc/public_pack_count replaces it once the page loads (story.js), so the hero never shows a stale number
 export const PACKS_DONE = 477;
 
-// Phone-only header and subject chips (hidden above 760px by story.css).
+// The subject chips (every width since Dec 2026) and the phone-only card header (hidden above 760px by story.css).
 function subjRow(key) {
   return `<div class="th-cardh"><b>Mark one answer free</b><span>No sign-up</span></div>
   <div class="th-subj" role="group" aria-label="Pick your subject"><div class="th-subjrow" data-subjrow><span class="th-subjlab">Your subject</span>${SUBJECTS.map((s) => `<button type="button" class="th-s" data-subj="${s.key}" aria-pressed="${s.key === key}">${s.label}</button>`).join('')}</div></div>`;
