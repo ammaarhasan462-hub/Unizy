@@ -249,6 +249,13 @@
     has: hasMod,
     changed: function () { clearTimeout(chTimer); chTimer = setTimeout(function () { refreshStudy(true); }, 700); },
     toggle: function (mod) { return hasMod(mod.code) ? removeMod(mod.code) : addMods([mod]); },
+    // a module that isn't in the catalogue (rpc/add_own_module, supabase/sql/crowd_cards.sql): it joins my modules at once
+    addOwn: function (code, title) {
+      return rest('rpc/add_own_module', { method: 'POST', body: { p_code: code, p_title: title, p_uni: uniId() } }).then(function (d) {
+        if (d && d.ok) { track(d.added ? 'module_added_own' : 'module_added'); if (!hasMod(d.code)) { S.mods.push({ code: d.code, title: d.title, uni: d.uni, exam_date: null }); renderSide(); } }
+        return d || { ok: false };
+      }, function () { return { ok: false, message: 'Adding modules isn’t available just yet. Try again later.' }; });
+    },
     examDate: function (code) { var m = S.mods.filter(function (x) { return x.code === code; })[0]; return m ? m.exam_date : null; },
     setExamDate: function (code, date) {
       return rest('my_modules?code=eq.' + encodeURIComponent(code), { method: 'PATCH', prefer: 'return=minimal', body: { exam_date: date || null } })
@@ -830,13 +837,23 @@
     if (d == null || d < 0) return '<a class="hm-exam add" href="/dashboard/practice/' + m.code + '">Add exam date</a>';
     return '<span class="hm-exam' + (d <= 14 ? ' soon' : '') + '">' + esc(d === 0 ? 'Exam today' : 'Exam in ' + d + ' day' + (d === 1 ? '' : 's')) + '</span>';
   }
+  // the last 7 days on one module, a small bar per day (UnizyStudy.daily; the module page has the full 14 days)
+  function weekStrip(code) {
+    var d = modData(code), D = ST.daily(d.recalls, d.attempts, 7), on = D.filter(function (x) { return x.pct != null; });
+    if (!on.length) return '';
+    var fmt = { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' };
+    return '<span class="hm-days"><span class="hm-dlab">Last 7 days</span><span class="hm-dbars">' + D.map(function (x) {
+      var say = x.date.toLocaleDateString('en-GB', fmt) + ': ' + (x.pct == null ? 'no practice' : x.pct + '%');
+      return '<span class="hm-dd' + (x.pct == null ? ' off' : x.pct >= 70 ? ' hi' : x.pct >= 40 ? ' mid' : ' lo') + '" title="' + esc(say) + '" aria-label="' + esc(say) + '" role="img"><span class="t"><i style="height:' + (x.pct == null ? 0 : Math.max(8, x.pct)) + '%"></i></span><b>' + x.dow + '</b></span>';
+    }).join('') + '</span></span>';
+  }
   function modulesHtml() {
     if (!S.mods.length) return '';
     var res = function (cls, href, ic, t) { return '<a class="rs ' + cls + '" href="' + href + '"><i>' + icon(IC[ic]) + '</i><span>' + t + '</span></a>'; };
     return '<section class="hm-sec"><div class="hm-sechead"><h2>My modules</h2><span class="hm-acts"><a href="/dashboard/practice">+ Add a module</a><a href="/dashboard/account#course">Change course</a></span></div><ul class="hm-mods">' + S.mods.map(function (m) {
       var tps = topicsOf(m.code) || [], ms = tps.length ? masteryOf(m.code) : null;
       var prog = !S.today ? '<span class="hm-pt">…</span>'
-        : ms ? '<span class="hm-bar"><i style="width:' + Math.max(ms.started ? 2 : 0, ms.pct) + '%"></i></span><span class="hm-pt"><b>' + ms.pct + '%</b> mastered · ' + ms.started + ' of ' + ms.total + ' topics started</span>'
+        : ms ? '<span class="hm-bar"><i style="width:' + Math.max(ms.started ? 2 : 0, ms.pct) + '%"></i></span><span class="hm-pt"><b>' + ms.pct + '%</b> mastered · ' + ms.started + ' of ' + ms.total + ' topics started</span>' + weekStrip(m.code)
         : '<span class="hm-pt">Not opened yet</span>';
       return '<li class="hm-mod" style="' + modVars(m.code) + '"><div class="hm-mtop"><span class="hm-av" aria-hidden="true">' + esc(modInit(m.code)) + '</span><span class="hm-mtx"><span class="hm-code">' + esc(m.code) + '</span><a class="hm-title" href="/dashboard/practice/' + m.code + '">' + esc(m.title) + '</a></span>' + examLine(m) + '</div>' +
         '<div class="hm-mbody"><div class="hm-prog">' + prog + '</div><nav class="hm-res" aria-label="' + esc(m.code) + ' resources">' + res('rs-q', '/dashboard/practice/' + m.code, 'pen', 'Questions') + res('rs-f', '/dashboard/cards?m=' + m.code, 'cards', 'Flashcards') + res('rs-e', '/dashboard/exam?m=' + m.code, 'clock', 'Exam practice') + res('rs-t', '/dashboard/tutor?m=' + m.code, 'chat', 'Ask tutor') + '</nav></div></li>';
@@ -944,6 +961,26 @@
     var n = S.fcn ? S.fcn[code] || 0 : null;
     return '<div class="cd-learn"><span><b>' + (n == null ? '…' : n || 'Quick-recall') + '</b> ' + (n ? 'ready-made cards to learn' : n === 0 ? 'cards to learn while this module’s own cards are written' : 'ready-made cards') + '</span><a class="btn small cd-lgo" href="/dashboard/practice/' + encodeURIComponent(code) + '?learn=all">Learn</a></div>';
   }
+  // ---------- your own cards: add, edit, and share with everyone on the module (Dec 2026, from student feedback) ----------
+  // Shared cards go to rpc/suggest_card and wait to be checked (supabase/sql/crowd_cards.sql); approved ones join the
+  // module's ready-made cards for everyone. Which of your cards you've shared is remembered on this device.
+  var SHARED_KEY = 'unizy:shared-cards';
+  function sharedList() { try { return JSON.parse(localStorage.getItem(SHARED_KEY) || '[]'); } catch (e) { return []; } }
+  function sharedHas(id) { return sharedList().indexOf(id) >= 0; }
+  function sharedAdd(id) { try { var l = sharedList(); if (l.indexOf(id) < 0) l.push(id); localStorage.setItem(SHARED_KEY, JSON.stringify(l.slice(-500))); } catch (e) {} }
+  function cardForm(code, c) {
+    var id = c ? 'e' + c.id : 'n' + code;
+    return '<form class="cd-add" data-cform="' + (c ? c.id : '') + '" data-code="' + esc(code) + '">' +
+      '<label class="mk-lab" for="cf-f-' + id + '">Front</label><textarea id="cf-f-' + id + '" name="front" rows="2" maxlength="600" required placeholder="A question, term or prompt">' + esc(c ? c.front : '') + '</textarea>' +
+      '<label class="mk-lab" for="cf-b-' + id + '">Back</label><textarea id="cf-b-' + id + '" name="back" rows="3" maxlength="1200" required placeholder="The answer">' + esc(c ? c.back : '') + '</textarea>' +
+      (c ? '' : '<label class="mk-check"><input type="checkbox" name="share" checked> Share it with everyone studying ' + esc(code) + ' (we check it first)</label>') +
+      '<div class="mk-row start"><button type="submit" class="btn primary small">' + (c ? 'Save changes' : 'Save card') + '</button><button type="button" class="btn line small" data-cformx="1">Cancel</button></div><p class="mk-fine cd-fmsg" role="status"></p></form>';
+  }
+  function shareCard(c) {
+    return rest('rpc/suggest_card', { method: 'POST', body: { p_code: c.code, p_front: c.front, p_back: c.back, p_topic_pos: c.topic_pos == null ? null : c.topic_pos } })
+      .then(function (d) { if (d && d.ok) { sharedAdd(c.id); track('card_shared'); } return d || { ok: false }; })
+      .catch(function () { return { ok: false, message: 'Sharing isn’t available just yet. Your card is saved in your deck.' }; });
+  }
   var cardsDraw = null;
   function renderCards() {
     var el = $('db-cards'), pm = new URLSearchParams(location.search).get('m');
@@ -960,8 +997,12 @@
       html += '<ul class="cd-decks">' + codes.map(function (code) {
         var m = S.mods.filter(function (x) { return x.code === code; })[0] || { code: code, title: '' }, d = deckStats(code), pct = d.n ? Math.round(d.solid / d.n * 100) : 0;
         return '<li class="cd-deck' + (pm === code ? ' on' : '') + '" id="cd-' + code + '" style="' + modVars(code) + '"><div class="cd-dh"><span class="db-mcode">' + esc(code) + '</span><b>' + esc(m.title) + '</b></div><p class="cd-dm"><span><b>' + d.n + '</b> cards</span><span' + (d.due ? ' class="due"' : '') + '><b>' + d.due + '</b> due</span></p><span class="mk-bar"><i style="width:' + pct + '%"></i></span>' +
-          learnRow(code) + '<div class="cd-da">' + (d.due ? '<button type="button" class="btn dark small" data-rev="' + code + '">Review ' + d.due + '</button>' : '') + (d.n ? '<button type="button" class="btn line small" data-browse="' + code + '">' + (S.browse === code ? 'Hide cards' : 'Browse') + '</button>' : '') + '<a class="btn line small" href="/dashboard/practice/' + code + '?w=parse">+ From my notes</a></div>' +
-          (S.browse === code ? '<ul class="cd-list">' + (S.all || []).filter(function (c) { return c.code === code; }).map(function (c) { return '<li><div><b>' + esc(c.front) + '</b><p>' + esc(c.back) + '</p></div><span class="cd-due">' + (c.due && c.due > ST.today() ? 'Next: ' + esc(day(c.due)) : 'Due') + '</span><button type="button" class="mk-x" data-cdel="' + c.id + '" aria-label="Delete this card">×</button></li>'; }).join('') + '</ul>' : '') + '</li>';
+          learnRow(code) + '<div class="cd-da">' + (d.due ? '<button type="button" class="btn dark small" data-rev="' + code + '">Review ' + d.due + '</button>' : '') + (d.n ? '<button type="button" class="btn line small" data-browse="' + code + '">' + (S.browse === code ? 'Hide cards' : 'Browse') + '</button>' : '') + '<button type="button" class="btn line small" data-cadd="' + code + '"' + (S.cardAdd === code ? ' aria-expanded="true"' : '') + '>+ Add a card</button><a class="btn line small" href="/dashboard/practice/' + code + '?w=parse">+ From my notes</a></div>' +
+          (S.cardAdd === code ? cardForm(code, null) : '') +
+          (S.browse === code ? '<ul class="cd-list">' + (S.all || []).filter(function (c) { return c.code === code; }).map(function (c) {
+            if (S.cardEdit === c.id) return '<li class="cd-editing">' + cardForm(code, c) + '</li>';
+            return '<li><div><b>' + esc(c.front) + '</b><p>' + esc(c.back) + '</p></div><span class="cd-due">' + (c.due && c.due > ST.today() ? 'Next: ' + esc(day(c.due)) : 'Due') + '</span><span class="cd-ca"><button type="button" class="cd-lk" data-cedit="' + c.id + '">Edit</button>' + (sharedHas(c.id) ? '<span class="cd-sh">Shared</span>' : '<button type="button" class="cd-lk" data-cshare="' + c.id + '" title="Send it to be checked and added to ' + esc(code) + ' for everyone">Share</button>') + '<button type="button" class="mk-x" data-cdel="' + c.id + '" aria-label="Delete this card">×</button></span></li>';
+          }).join('') + '</ul>' : '') + '</li>';
       }).join('') + '</ul>';
       if (!codes.length) html += '<section class="mk-card"><p>No cards yet. Answer a quick-recall question or get an answer marked and your first cards appear here.</p></section>';
       el.innerHTML = html;
@@ -991,8 +1032,39 @@
       else if (b.hasAttribute('data-revend')) { S.rev = null; draw(); }
       else if (b.hasAttribute('data-cflip')) { S.rev.show = true; draw(); }
       else if (b.hasAttribute('data-cgrade')) grade(b.getAttribute('data-cgrade'));
-      else if (b.hasAttribute('data-browse')) { var bc = b.getAttribute('data-browse'); S.browse = S.browse === bc ? null : bc; draw(); }
+      else if (b.hasAttribute('data-browse')) { var bc = b.getAttribute('data-browse'); S.browse = S.browse === bc ? null : bc; S.cardEdit = null; draw(); }
+      else if (b.hasAttribute('data-cadd')) { var ac = b.getAttribute('data-cadd'); S.cardAdd = S.cardAdd === ac ? null : ac; draw(); if (S.cardAdd) { var ta = el.querySelector('form[data-code="' + ac + '"] textarea'); if (ta) ta.focus(); } }
+      else if (b.hasAttribute('data-cformx')) { S.cardAdd = null; S.cardEdit = null; draw(); }
+      else if (b.hasAttribute('data-cedit')) { S.cardEdit = b.getAttribute('data-cedit'); draw(); var et = el.querySelector('.cd-editing textarea'); if (et) et.focus(); }
+      else if (b.hasAttribute('data-cshare')) {
+        var sc = (S.all || []).filter(function (c) { return c.id === b.getAttribute('data-cshare'); })[0]; if (!sc) return;
+        b.disabled = true; b.textContent = 'Sharing…';
+        shareCard(sc).then(function (d) { draw(); toastPromo(d.message || (d.ok ? 'Shared.' : 'Couldn’t share that card. Try again.')); });
+      }
       else if (b.hasAttribute('data-cdel') && confirm('Delete this card?')) { var id = b.getAttribute('data-cdel'); S.all = S.all.filter(function (c) { return c.id !== id; }); if (S.cards) S.cards = S.cards.filter(function (c) { return c.id !== id; }); rest('review_cards?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' }).catch(function () {}); renderTop(); draw(); }
+    };
+    el.onsubmit = function (e) {
+      var f = e.target.closest('form[data-cform]'); if (!f) return;
+      e.preventDefault();
+      var code = f.getAttribute('data-code'), id = f.getAttribute('data-cform'), msg = f.querySelector('.cd-fmsg'), btn = f.querySelector('button[type=submit]');
+      var front = f.front.value.trim(), back = f.back.value.trim();
+      if (front.length < 2 || !back) { msg.textContent = 'Write both sides of the card.'; return; }
+      btn.disabled = true; msg.textContent = 'Saving…';
+      var fail = function (t) { btn.disabled = false; msg.textContent = t; };
+      if (id) {
+        rest('review_cards?id=eq.' + id, { method: 'PATCH', prefer: 'return=minimal', body: { front: front, back: back } }).then(function () {
+          (S.all || []).forEach(function (c) { if (c.id === id) { c.front = front; c.back = back; } });
+          S.cardEdit = null; track('card_edited'); draw();
+        }).catch(function () { fail('Couldn’t save. You may already have a card with that front.'); });
+        return;
+      }
+      var share = f.share && f.share.checked;
+      rest('review_cards', { method: 'POST', prefer: 'return=representation', body: { code: code, front: front, back: back } }).then(function (rows) {
+        var c = rows && rows[0]; if (!c) throw new Error('none');
+        (S.all = S.all || []).push(c); S.cardAdd = null; S.browse = code; track('card_added');
+        if (!share) { draw(); toastPromo('Card added to your ' + code + ' deck.'); return; }
+        return shareCard(c).then(function (d) { draw(); toastPromo('Card added to your deck. ' + (d.message || '')); });
+      }).catch(function () { fail('Couldn’t save. You may already have a card with that front.'); });
     };
     cardKeys = function (e) {
       if (tabOf(location.pathname) !== 'cards' || !S.rev || PAL.open || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
@@ -1381,6 +1453,32 @@
   }
 
   // ---------- Account ----------
+  // Owner only (Account → Student suggestions): shared cards, fixes to ready-made cards and student-added modules
+  // waiting to be checked (rpc/admin_suggestions, review_card_suggestion, review_module in crowd_cards.sql).
+  function loadSuggestions() {
+    var box = $('db-suggl'); if (!box) return;
+    rest('rpc/admin_suggestions', { method: 'POST', body: '{}' }).then(function (d) {
+      if (!d || !d.ok) { box.innerHTML = '<p class="mk-fine">Not switched on yet: apply supabase/sql/crowd_cards.sql to the database.</p>'; return; }
+      var cards = d.cards || [], mods = d.modules || [];
+      if (!cards.length && !mods.length) { box.innerHTML = '<p class="mk-fine">Nothing waiting to be checked.</p>'; return; }
+      var acts = function (kind, id, no) { return '<span class="sg-acts"><button type="button" class="btn primary small" data-sg="' + kind + '" data-id="' + esc(id) + '" data-ok="1">Approve</button><button type="button" class="btn line small" data-sg="' + kind + '" data-id="' + esc(id) + '" data-ok="0">' + no + '</button></span>'; };
+      box.innerHTML = (mods.length ? '<h3 class="db-h3">Modules added by students (' + mods.length + ')</h3><ul class="sg-list">' + mods.map(function (m) {
+          return '<li><div><span class="db-mcode">' + esc(m.code) + '</span> <b>' + esc(m.title) + '</b><p class="mk-fine">' + esc(String(m.uni || '').toUpperCase()) + ' · in ' + m.students + ' student' + (m.students === 1 ? '’s' : 's’') + ' modules · ' + esc(day(m.added)) + '</p></div>' + acts('mod', m.code, 'Remove') + '</li>';
+        }).join('') + '</ul>' : '') +
+        (cards.length ? '<h3 class="db-h3">Cards (' + cards.length + ')</h3><ul class="sg-list">' + cards.map(function (c) {
+          return '<li><div><span class="db-mcode">' + esc(c.code) + '</span>' + (c.target ? ' <em class="sg-tag">Fix</em>' : '') + (c.same > 1 ? ' <span class="mk-fine">shared by ' + c.same + ' students</span>' : '') +
+            '<b class="sg-f">' + esc(c.front) + '</b><p>' + esc(c.back) + '</p>' + (c.target ? '<p class="mk-fine">Now: ' + esc(c.old_front) + ' · ' + esc(c.old_back) + '</p>' : '') + '</div>' + acts('card', c.id, 'Reject') + '</li>';
+        }).join('') + '</ul>' : '');
+      box.onclick = function (e) {
+        var b = e.target.closest('button[data-sg]'); if (!b) return;
+        var kind = b.getAttribute('data-sg'), id = b.getAttribute('data-id'), ok = b.getAttribute('data-ok') === '1';
+        if (kind === 'mod' && !ok && !confirm('Remove ' + id + '? It leaves the modules of every student who added it.')) return;
+        b.disabled = true;
+        (kind === 'card' ? rest('rpc/review_card_suggestion', { method: 'POST', body: { p_id: +id, p_approve: ok } }) : rest('rpc/review_module', { method: 'POST', body: { p_code: id, p_approve: ok } }))
+          .then(function (r) { toastPromo((r && r.message) || 'Done.'); loadSuggestions(); }, function () { b.disabled = false; toastPromo('Couldn’t save that. Try again.'); });
+      };
+    }).catch(function () { box.innerHTML = '<p class="mk-fine">Not switched on yet: apply supabase/sql/crowd_cards.sql to the database.</p>'; });
+  }
   function renderAccount() {
     var el = $('db-account'), s = getSession() || {}, u = s.user || {}, p = S.profile || {}, pl = S.plan;
     var plan = !pl ? 'Loading…' : pl.tier === 'pro' ? 'Pro until ' + new Date(pl.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : pl.tier === 'trial' ? 'Free trial until ' + new Date(pl.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + (pl.assessPerDay ? '. Today: ' + Math.max(0, pl.assessLeft) + ' of ' + pl.assessPerDay + ' markings and ' + Math.max(0, pl.actionsLeft) + ' of ' + pl.actionsPerDay + ' tutor questions left' : '') : 'Free plan: 1 answer marked every week (resets on Monday). Go Pro for more marking and the tutor';
@@ -1402,9 +1500,11 @@
         '<div class="mk-row start"><button type="submit" class="btn primary small">Share it</button></div><p class="mk-fine" id="db-sharemsg" role="status"></p></form></details></section>' +
       '<section class="mk-card" id="db-emails"><h2>Emails</h2><label class="db-check"><input type="checkbox" id="db-weekly" checked> <span><b>Weekly revision plan</b><br><span class="mk-fine">Every Monday: your weakest topics in each module and a 5-minute question to start on. One email a week.</span></span></label><p class="mk-fine" id="db-weeklymsg" role="status"></p></section>' +
       '<section class="mk-card" id="db-promo"><h2>Got a society code?</h2><p class="mk-fine">Societies we partner with give their members free Pro. Enter the code they shared.</p><form class="mk-row start db-promoform" id="db-promoform"><input id="db-promoin" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. UCLEFS" aria-label="Society code" maxlength="24"><button type="submit" class="btn primary small">Apply code</button></form><p class="mk-fine" id="db-promomsg" role="status"></p></section>' +
+      (S.anatAdmin ? '<section class="mk-card" id="db-sugg"><h2>Student suggestions</h2><p class="mk-fine">Cards students shared, fixes to ready-made cards and modules they added. Only you see this.</p><div id="db-suggl"><p class="mk-hint">Loading…</p></div></section>' : '') +
       '<p class="db-more">Need help? Email <a href="mailto:' + esc(CFG.contactEmail || 'hello@unizy.uk') + '">' + esc(CFG.contactEmail || 'hello@unizy.uk') + '</a>. Notes and flashcards are in the <a href="/app">study tools</a>.</p>';
     $('db-promoform').onsubmit = function (e) { e.preventDefault(); redeemPromo($('db-promoin').value, $('db-promomsg')); };
     accountExtras();
+    if (S.anatAdmin) loadSuggestions();
     $('db-shareform').onsubmit = function (e) {
       e.preventDefault(); var f = e.target, msg = $('db-sharemsg'), btn = f.querySelector('button[type=submit]');
       msg.textContent = 'Sending…'; btn.disabled = true;
@@ -1544,7 +1644,7 @@
         show();
         refreshStudy();
         if (window.Marker && tabOf(location.pathname) === 'practice') window.Marker.render();
-        rest('rpc/touch_activity', { method: 'POST', body: '{}' }).then(function (d) { if (d && d.excluded) { try { localStorage.setItem('unizy:notrack', '1'); } catch (e) {} S.anatAdmin = true; navAnatomy(); if (tabOf(location.pathname) === 'anatomy') renderAnatomy(); if (tabOf(location.pathname) === 'quiz') renderQuiz(); } }).catch(function () {});
+        rest('rpc/touch_activity', { method: 'POST', body: '{}' }).then(function (d) { if (d && d.excluded) { try { localStorage.setItem('unizy:notrack', '1'); } catch (e) {} S.anatAdmin = true; navAnatomy(); if (tabOf(location.pathname) === 'anatomy') renderAnatomy(); if (tabOf(location.pathname) === 'quiz') renderQuiz(); if (tabOf(location.pathname) === 'account') renderAccount(); } }).catch(function () {});
         rawRest('rpc/quiz_me', { method: 'POST', body: '{}' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d) Object.assign(S.quizBest || (S.quizBest = {}), d); }).catch(function () {});
         rawRest('rpc/anatomy_me', { method: 'POST', body: '{}' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
           if (!d) return; S.anatBest = d.best || {}; if (d.admin && !S.anatAdmin) { S.anatAdmin = true; navAnatomy(); if (tabOf(location.pathname) === 'anatomy') renderAnatomy(); }

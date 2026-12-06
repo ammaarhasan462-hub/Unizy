@@ -47,7 +47,7 @@ export function Reviews() {
     fetchReviews().then(setList);
   }, []);
   return (
-    <section className="relative py-24 lg:py-32">
+    <section className="relative py-14 lg:py-32">
       <div className="wrap">
         <Reveal><Kicker>Students</Kicker></Reveal>
         <Reveal delay={0.05}><h2 className="h2 mt-6">Real reviews <span className="text-grad">only.</span></h2></Reveal>
@@ -57,7 +57,7 @@ export function Reviews() {
               <SpotCard className="glass-strong rounded-[28px] p-8">
                 <span className="text-[22px] tracking-[3px] text-lilac/40">★★★★★</span>
                 <h3 className="mt-4 font-display text-[28px] font-semibold tracking-tight">Be one of the first to review Unizy.</h3>
-                <p className="mt-3 max-w-[560px] text-[15.5px] leading-relaxed text-mute">We only show reviews from real, signed-in students. No made-up testimonials, ever.</p>
+                <p className="mt-3 hidden max-w-[560px] text-[15.5px] leading-relaxed text-mute md:block">We only show reviews from real, signed-in students. No made-up testimonials, ever.</p>
                 <a href="/reviews" className="btn btn-ghost mt-6 px-5 py-2.5 text-[14.5px]">See reviews</a>
               </SpotCard>
             </Reveal>
@@ -82,7 +82,7 @@ export function Reviews() {
               <Reveal key="add" delay={0.08 * list.length} className={list.length % 3 === 1 ? 'md:col-span-2' : ''}>
                 <div className="flex h-full flex-col justify-center rounded-[28px] border border-dashed border-ink/20 p-7">
                   <h3 className="font-display text-[20px] font-semibold">Used Unizy?</h3>
-                  <p className="mt-2 text-[15px] leading-relaxed text-mute">Tell other students how the marking went. We only show reviews from real, signed-in students.</p>
+                  <p className="mt-2 hidden text-[15px] leading-relaxed text-mute md:block">Tell other students how the marking went. We only show reviews from real, signed-in students.</p>
                   <a href="/reviews" className="btn btn-ghost mt-5 self-start px-5 py-2.5 text-[14.5px]">Leave a review</a>
                 </div>
               </Reveal>
@@ -99,31 +99,32 @@ export function Pricing() {
   const pro = ['Up to 30 answers marked a day', 'Your tutor on your modules', 'Rewrite and resubmit as often as you like', 'Or £39 a year, or £12 for an exam-season pass'];
   const Tick = () => <svg viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 fill-none stroke-cyan stroke-[2.4]"><path d="M5 12l5 5 9-10" /></svg>;
   return (
-    <section id="pricing" className="relative scroll-mt-24 py-24 lg:py-32">
+    <section id="pricing" className="relative scroll-mt-24 py-14 lg:py-24">
       <div className="wrap">
-        <Reveal><Kicker>Pricing</Kicker></Reveal>
+        <Reveal><Kicker>Free and Pro</Kicker></Reveal>
         <Reveal delay={0.05}><h2 className="h2 mt-6">Start <span className="text-grad">free.</span></h2></Reveal>
-        <div className="mt-14 grid max-w-[900px] gap-5 md:grid-cols-2">
+        <Reveal delay={0.08}><p className="mt-4 max-w-[560px] text-[15.5px] leading-relaxed text-mute">Make a free account to keep your marks, your modules and your progress. No card needed.</p></Reveal>
+        <div className="mt-8 grid max-w-[900px] gap-5 md:mt-12 md:grid-cols-2">
           <Reveal>
-            <SpotCard className="glass h-full rounded-[30px] p-8">
+            <SpotCard className="glass h-full rounded-[30px] p-6 md:p-8">
               <h3 className="font-display text-[22px] font-semibold">Free trial</h3>
               <p className="mt-3 font-display text-6xl font-bold tracking-tight">£0</p>
-              <ul className="mt-7 space-y-3 text-[15px] text-ink/85">{free.map((t) => <li key={t} className="flex gap-3"><Tick />{t}</li>)}</ul>
-              <a href="/signup" onClick={() => track('lp_price_free')} className="btn btn-ghost mt-8 w-full py-3.5">Start free</a>
+              <ul className="mt-5 space-y-3 text-[15px] text-ink/85 md:mt-7">{free.map((t, i) => <li key={t} className={'gap-3 ' + (i > 1 ? 'hidden md:flex' : 'flex')}><Tick />{t}</li>)}</ul>
+              <a href="/signup?ref=pricing" onClick={() => track('lp_price_free')} className="btn btn-glow mt-6 w-full py-3.5 md:mt-8">Create free account</a>
             </SpotCard>
           </Reveal>
           <Reveal delay={0.08}>
             <div className="relative h-full overflow-hidden rounded-[30px] p-px">
               <div className="absolute inset-[-60%] animate-[spin_6s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,var(--color-vio)_70deg,var(--color-cyan)_140deg,transparent_200deg)]" />
-              <SpotCard className="relative h-full rounded-[29px] bg-white p-8">
+              <SpotCard className="relative h-full rounded-[29px] bg-white p-6 md:p-8">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-[22px] font-semibold">Pro</h3>
                   <span className="rounded-full bg-linear-to-r from-vio to-blue px-3 py-1 text-white font-mono text-[11px] uppercase tracking-wider">Try 3 days free</span>
                 </div>
                 <p className="mt-3 font-display text-6xl font-bold tracking-tight">£3.99<span className="ml-1 text-[17px] font-medium text-mute">/ month</span></p>
                 <WinterOffer />
-                <ul className="mt-7 space-y-3 text-[15px] text-ink/85">{pro.map((t) => <li key={t} className="flex gap-3"><Tick />{t}</li>)}</ul>
-                <a href="/pricing" onClick={() => track('lp_price_pro')} className="btn btn-glow mt-8 w-full py-3.5">See Pro</a>
+                <ul className="mt-5 space-y-3 text-[15px] text-ink/85 md:mt-7">{pro.map((t, i) => <li key={t} className={'gap-3 ' + (i > 1 ? 'hidden md:flex' : 'flex')}><Tick />{t}</li>)}</ul>
+                <a href="/pricing" onClick={() => track('lp_price_pro')} className="btn btn-ghost mt-6 w-full py-3.5 md:mt-8">See Pro</a>
               </SpotCard>
             </div>
           </Reveal>
@@ -192,7 +193,7 @@ export function CodeBox() {
             <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
               <div className="max-w-[380px]">
                 <h3 className="font-display text-[22px] font-semibold">Got a society code?</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-mute">Societies we partner with give their members free Pro. Enter the code they shared with you.</p>
+                <p className="mt-2 hidden text-[15px] leading-relaxed text-mute md:block">Societies we partner with give their members free Pro. Enter the code they shared with you.</p>
               </div>
               <form className="flex w-full gap-2 md:max-w-[400px]" onSubmit={(e) => { e.preventDefault(); check(val); }}>
                 <input
@@ -257,8 +258,10 @@ const QA = [
 
 export function Faq() {
   const [open, setOpen] = useState(0);
+  // phones start with every answer closed: just the questions to scan
+  useEffect(() => { if (window.matchMedia && matchMedia('(max-width: 767px)').matches) setOpen(-1); }, []);
   return (
-    <section id="faq" className="relative scroll-mt-24 py-24 lg:py-32">
+    <section id="faq" className="relative scroll-mt-24 py-14 lg:py-32">
       <div className="wrap grid gap-12 lg:grid-cols-[0.8fr_1.2fr]">
         <div>
           <Reveal><Kicker>Questions</Kicker></Reveal>

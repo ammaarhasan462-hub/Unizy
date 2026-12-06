@@ -126,6 +126,10 @@ const NUMS = `
   ${mq('mq', mqHtml(A.mq), 'mq-b rev', 34)}
 </section>`;
 
+// The page is split round the plans (Dec 2026): the try-it hero, then Free and Pro straight away so visitors see what
+// an account gets them, then How it works, the gap and the numbers. STORY_TOP (all three) is kept for the test page.
+export const STORY_HERO = `<div class="uz" data-uz>${TRY_HTML}</div>`;
+export const STORY_MID = `<div class="uz" data-uz>${SPLIT}${GAP}${NUMS}</div>`;
 export const STORY_TOP = `<div class="uz" data-uz>${TRY_HTML}${SPLIT}${GAP}${NUMS}</div>`;
 
 export const STORY_END = `<div class="uz" data-uz>
@@ -186,7 +190,7 @@ export function mountStory(root, opts = {}) {
   on(window, 'unizy:uni', (e) => applyUni(root, e.detail || ''));
   if (opts.sbUrl) loadStats(opts.sbUrl, opts.sbKey).then((ok) => { if (ok) applyUni(root, getUni()); });
   // live number of modules with a full practice pack (falls back to the figure in the markup)
-  if (opts.sbUrl) {
+  if (opts.sbUrl && $$('[data-packs]').length) {
     fetch(opts.sbUrl + '/rest/v1/rpc/public_pack_count', { method: 'POST', headers: { apikey: opts.sbKey, 'Content-Type': 'application/json' }, body: '{}' })
       .then((r) => (r.ok ? r.json() : null))
       .then((n) => { if (+n > 0) $$('[data-packs]').forEach((el) => { el.textContent = Number(n).toLocaleString('en-GB'); }); })

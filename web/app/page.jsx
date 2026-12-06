@@ -2,7 +2,7 @@ import Background from '@/components/Background';
 import Boot from '@/components/Boot';
 import Intro from '@/components/Intro';
 import Nav from '@/components/Nav';
-import { StoryTop, StoryEnd } from '@/components/Story';
+import { StoryHero, StoryMid, StoryEnd } from '@/components/Story';
 import { CodeBox, Faq, Footer, Pricing, Reviews } from '@/components/Sections';
 
 export default function Page() {
@@ -16,9 +16,10 @@ export default function Page() {
       <Boot />
       <Nav />
       <main id="main">
-        <StoryTop />
-        <Reviews />
+        <StoryHero />
         <Pricing />
+        <StoryMid />
+        <Reviews />
         <CodeBox />
         <Faq />
         <StoryEnd />

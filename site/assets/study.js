@@ -99,5 +99,30 @@
   }
   var RAGF = { r: 'Weak', a: 'Medium', g: 'Mastered' };
 
-  window.UnizyStudy = { topicMastery: topicMastery, moduleMastery: moduleMastery, index: index, topicOf: topicOf, schedule: schedule, daysUntil: daysUntil, countdown: countdown, today: todayStr, mid: mid, RAG: RAG, ragStatus: ragStatus, RAGF: RAGF };
+  /* Daily progress (Dec 2026, from student feedback): how a student did on one module on each of the last n days, 0-100.
+     Quick recall and multiple-choice answers count as the share they got right; marked answers as their mark (the middle
+     of the range). A day with both is the average of the two, so one essay isn't drowned out by twenty quick questions.
+     UK days. Returns oldest first: { day: 'YYYY-MM-DD', dow: 'M', pct: 0-100 or null, tries, got, marked, mark }. */
+  function ukDay(t) {
+    var d = t instanceof Date ? t : new Date(t);
+    try { return d.toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); } catch (e) { return todayStr(d); }
+  }
+  function avg(a) { return a.reduce(function (s, v) { return s + v; }, 0) / a.length; }
+  function daily(recalls, attempts, n) {
+    n = n || 14;
+    var by = {}, get = function (k) { return by[k] || (by[k] = { got: 0, tries: 0, marks: [] }); };
+    (recalls || []).forEach(function (r) { if (!r || !r.created_at) return; var x = get(ukDay(r.created_at)); x.tries++; if (r.got) x.got++; });
+    (attempts || []).forEach(function (a) { var m = a && mid(a.result); if (m == null || isNaN(m) || !a.created_at) return; get(ukDay(a.created_at)).marks.push(m); });
+    var t = ukDay(new Date()).split('-'), out = [];
+    for (var i = n - 1; i >= 0; i--) {
+      var noon = new Date(Date.UTC(+t[0], +t[1] - 1, +t[2] - i, 12)), k = noon.toISOString().slice(0, 10), x = by[k], parts = [];
+      if (x && x.tries) parts.push(100 * x.got / x.tries);
+      if (x && x.marks.length) parts.push(avg(x.marks));
+      out.push({ day: k, dow: 'SMTWTFS'.charAt(noon.getUTCDay()), date: noon, pct: parts.length ? Math.round(avg(parts)) : null,
+        tries: x ? x.tries : 0, got: x ? x.got : 0, marked: x ? x.marks.length : 0, mark: x && x.marks.length ? Math.round(avg(x.marks)) : null });
+    }
+    return out;
+  }
+
+  window.UnizyStudy = { topicMastery: topicMastery, moduleMastery: moduleMastery, index: index, topicOf: topicOf, schedule: schedule, daysUntil: daysUntil, countdown: countdown, today: todayStr, mid: mid, RAG: RAG, ragStatus: ragStatus, RAGF: RAGF, daily: daily, ukDay: ukDay };
 })();

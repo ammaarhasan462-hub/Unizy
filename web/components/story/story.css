@@ -724,3 +724,19 @@ html.lite .sp-static .sp-left { padding: 13vh 4vw 12vh 5vw; }
   .gap-static .gap-banner { line-height: 1; }
   .uz-final .fn-float { display: none; } /* they covered the closing headline on phones */
 }
+
+/* ---------- phones, Dec 2026: less to read ----------
+   The plans now sit straight under the hero (app/page.jsx), so the hero drops its trust list. How it works is the
+   three step titles (the hero has already marked an answer, so no example cards), the gap section keeps its banner,
+   headline and the three feature titles with their pictures, and the numbers keep one moving strip. */
+@media (max-width: 760px) {
+  .th-trust { display: none; }
+  .sp-static .sp-step p { display: none; }
+  .sp-static .sp-right, html.lite .sp-static .sp-right { display: none; }
+  .sp-static .sp-left { padding: 40px 22px 32px; }
+  .sp-static .sp-steps { margin-top: 18px; }
+  .gap-static { padding: 44px 0; }
+  .gap-static .gap-why .uz-serif, .gap-static .gcol p { display: none; }
+  .gap-static .gap-cols { margin-top: 22px; }
+  .uz-nums .mq-b { display: none; }
+}
