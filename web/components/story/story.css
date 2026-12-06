@@ -758,3 +758,16 @@ html.lite .sp-static .sp-left { padding: 13vh 4vw 12vh 5vw; }
   .uz-nums .uz-mq { display: none; }
   .uz-final p.sub { display: none; }
 }
+
+/* ---------- laptops, Dec 2026: the same subject chips as phones ----------
+   Economics, Law, Medicine, Politics, Business, Psychology, Biomed, Engineering, History, Philosophy, at the top of the
+   question card, wrapping onto a second row (phones scroll them sideways, above). */
+@media (min-width: 761px) {
+  .th-subj { display: block; margin: 0 0 16px; }
+  .th-subjrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .th-subjlab { display: none; } /* the chips fit on two rows without it; the group keeps its aria-label */
+  .th-s { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1.5px solid rgb(var(--ink-rgb) / .18); background: #fff; font: 600 13.5px var(--f-sans); color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s; }
+  .th-s:hover { border-color: rgb(var(--ink-rgb) / .55); }
+  .th-s[aria-pressed="true"] { background: var(--g); border-color: var(--g); color: var(--gold-l); }
+  .th-s:focus-visible { outline: 2px solid var(--gold-b); outline-offset: 2px; }
+}
