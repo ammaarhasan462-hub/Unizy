@@ -171,7 +171,7 @@ export function CodeBox() {
     try {
       const q = new URLSearchParams(location.search).get('code');
       if (q) { const v = q.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20); setVal(v); check(v); }
-      // ?code= links, /code and the menu's Code link (/#code) land here. The page above is still settling when the browser
+      // /code and the menu's Code link (/#code) land here (?code= links go straight to sign-up, see lib/boot.js). The page above is still settling when the browser
       // jumps to #code, so scroll again once it has, and focus the box when it's empty.
       if (q || location.hash === '#code') {
         const to = () => {
