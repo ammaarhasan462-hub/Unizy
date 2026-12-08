@@ -30,10 +30,16 @@ export function facadeMaterial(o = {}) {
   m.userData.patch = (shader) => {
     Object.assign(shader.uniforms, U);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vObj; varying vec3 vObjN; varying vec3 vSc; varying float vIid;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vObj; varying vec3 vObjN; varying vec3 vSc; varying float vIid;\n#ifdef FAC_ATTR\nattribute vec3 facP; attribute vec3 facN; attribute vec3 facSc;\n#endif')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+        #if defined(FAC_ATTR)
+          // boxes merged into one mesh (mergeInterior): each vertex carries its box's own position, normal and size
+          vSc = facSc; vIid = 0.0;
+          vObj = facP * vSc;
+          vObjN = facN;
+        #else
         #ifdef USE_INSTANCING
           vSc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
           vIid = float(gl_InstanceID);
@@ -42,7 +48,8 @@ export function facadeMaterial(o = {}) {
           vIid = 0.0;
         #endif
           vObj = position * vSc;
-          vObjN = normal;`
+          vObjN = normal;
+        #endif`
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -143,7 +150,8 @@ export function mergeStatic(src) {
 // given the parts it picked out their own materials (engine.js), it merges those too. Left alone: instanced meshes, anything with
 // children, hidden or transparent parts, shader materials, and every object in `skip` with all below it (the parts
 // that move, or that are swapped out once the photo-scanned furniture loads), and materials in `skipKeys` (parts the
-// upgrade later tells apart by their own geometry; a RegExp skips every key it matches). Materials keep their keys, so the
+// upgrade later tells apart by their own geometry; a RegExp skips every key it matches). Facade boxes merge too, each vertex
+// carrying its box's size (facadeMaterial's FAC_ATTR). Materials keep their keys, so the
 // surfaces swapped in by key later still find them; uvs are kept, as merged groups share one attribute layout.
 export function mergeInterior(root, skip = [], skipKeys = []) {
   if (!root) return 0;
@@ -153,6 +161,8 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const by = new Map();
   const base = THREE.Object3D.prototype.onBeforeRender;
+  // facade boxes draw their windows from the box's own size (its model matrix): merged, each vertex carries it instead
+  const isFac = (m) => m.userData && m.userData.prog === 'facade' && m.isMeshStandardMaterial;
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || no.has(o) || o.children.length || Array.isArray(o.material)) return;
     const m = o.material;
@@ -172,9 +182,21 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   const mw = new THREE.Matrix4();
   for (const { m, list } of by.values()) {
     if (list.length < 2) continue;
+    const fac = isFac(m);
+    if (fac && list.some((o) => !o.geometry.attributes.normal)) continue;
+    const sc = new THREE.Vector3();
     const geos = list.map((o) => {
       const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone().setIndex([...Array(o.geometry.attributes.position.count).keys()]);
       g.clearGroups();
+      if (fac) {
+        const n = g.attributes.position.count;
+        sc.setFromMatrixScale(o.matrixWorld);
+        const s3 = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) s3.set([sc.x, sc.y, sc.z], i * 3);
+        g.setAttribute('facP', g.attributes.position.clone());
+        g.setAttribute('facN', g.attributes.normal.clone());
+        g.setAttribute('facSc', new THREE.BufferAttribute(s3, 3));
+      }
       mw.multiplyMatrices(inv, o.matrixWorld);
       g.applyMatrix4(mw);
       // a mirrored part keeps its faces the right way round
@@ -185,7 +207,16 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
     try { mg = mergeGeometries(geos); } catch { mg = null; }
     geos.forEach((g) => g.dispose());
     if (!mg) continue;
-    const mesh = new THREE.Mesh(mg, m);
+    let mm = m;
+    if (fac) {
+      // the same facade with the per-vertex sizes switched on: its own copy, haze-patched and keyed like the original
+      // (stoneExterior later finds it by the same key), sharing its uniforms
+      mm = m.clone();
+      mm.userData = { ...m.userData };
+      atmo(mm);
+      mm.defines = { ...(mm.defines || {}), FAC_ATTR: '' };
+    }
+    const mesh = new THREE.Mesh(mg, mm);
     mesh.castShadow = list[0].castShadow; mesh.receiveShadow = list[0].receiveShadow; mesh.frustumCulled = list[0].frustumCulled;
     mesh.layers.mask = list[0].layers.mask;
     root.add(mesh);
