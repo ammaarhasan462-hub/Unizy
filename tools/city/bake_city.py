@@ -1059,6 +1059,45 @@ def own_era(t, hgt, a, style):
     return None
 
 
+# street and park trees by their form (ts, one character a tree; city.js draws each its own way). OpenStreetMap's
+# genus, species, taxon and their English names, else leaf_type:
+#   0 not known; 1 plane (Platanus: tall, open, pale-barked); 2 large broadleaf (lime, oak, ash, beech, chestnuts,
+#   maples, elm, willow: a full round crown); 3 small ornamental (cherry, pear, rowan, crab apple, hawthorn, magnolia);
+#   4 slender (birch, ginkgo, alder, sweetgum, columnar hornbeam, Lombardy poplar); 5 conifer; 6 broadleaved, kind not known
+TREE_GENUS = {
+    1: ['platanus', 'plane'],
+    5: ['pinus', 'pine', 'taxus', 'yew', 'cedrus', 'cedar', 'sequoia', 'sequoiadendron', 'redwood', 'metasequoia', 'cupressus', 'cypress',
+        'abies', 'picea', 'spruce', 'larix', 'larch', 'thuja', 'chamaecyparis', 'juniperus', 'juniper', 'araucaria', 'cryptomeria', 'taxodium', 'x cuprocyparis', 'cuprocyparis'],
+    4: ['betula', 'birch', 'ginkgo', 'gingko', 'alnus', 'alder', 'liquidambar', 'sweetgum', 'fastigiata', 'italica', 'columnar', 'pyramidalis', 'frans fontaine'],
+    3: ['prunus', 'cherry', 'plum', 'pyrus', 'pear', 'sorbus', 'rowan', 'whitebeam', 'malus', 'apple', 'crataegus', 'hawthorn', 'amelanchier',
+        'magnolia', 'cercis', 'mespilus', 'medlar', 'ficus', 'fig', 'morus', 'mulberry', 'corylus', 'hazel', 'ilex', 'holly', 'laburnum',
+        'cotoneaster', 'arbutus', 'olea', 'olive', 'lagerstroemia', 'photinia', 'parrotia', 'cornus', 'koelreuteria', 'catalpa', 'trachycarpus'],
+    2: ['tilia', 'lime', 'linden', 'quercus', 'oak', 'fraxinus', 'ash', 'fagus', 'beech', 'aesculus', 'horse chestnut', 'castanea', 'chestnut',
+        'acer', 'maple', 'sycamore', 'carpinus', 'hornbeam', 'ulmus', 'elm', 'juglans', 'walnut', 'salix', 'willow', 'populus', 'poplar',
+        'gleditsia', 'honey locust', 'ailanthus', 'robinia', 'zelkova', 'celtis', 'paulownia', 'liriodendron', 'tulip', 'sophora', 'styphnolobium', 'pterocarya'],
+}
+
+
+def tree_form(t):
+    """TREE_FORM code (a character) for a tree's tags"""
+    name = ' '.join(t.get(k, '') for k in ('species', 'taxon', 'genus', 'species:en', 'taxon:en', 'genus:en', 'denotation')).lower()
+    name = re.sub(r"['\u2018\u2019]", '', name)
+    if name.strip():
+        # a cultivar's form wins over its genus (Carpinus betulus 'Fastigiata', Populus nigra 'Italica')
+        for k in (4,):
+            if any(re.search(r'\b' + re.escape(w) + r'\b', name) for w in TREE_GENUS[k][-5:]):
+                return '4'
+        for k in (1, 5, 4, 3, 2):
+            if any(re.search(r'\b' + re.escape(w) + r'\b', name) for w in TREE_GENUS[k]):
+                return str(k)
+    lt = t.get('leaf_type', '')
+    if lt == 'needleleaved':
+        return '5'
+    if lt == 'broadleaved':
+        return '6'
+    return '0'
+
+
 def street_of(t):
     s = (t.get('addr:street') or '').strip()
     return s.replace('St ', 'St. ') if s.startswith('St ') else s
@@ -1467,6 +1506,7 @@ def bake(site):
     CLS = {'motorway': 0, 'trunk': 0, 'primary': 0, 'secondary': 1, 'tertiary': 1, 'unclassified': 2, 'residential': 2, 'living_street': 2,
            'service': 3, 'pedestrian': 4, 'footway': 5, 'path': 5, 'cycleway': 5, 'steps': 5, 'bridleway': 5, 'track': 5}
     roads, areas, rails, trees = [], [], [], []
+    tree_kind = []  # one TREE_FORM code a tree (ts)
     road_segs, shop_pts, named_segs = [], [], []
     lim = DETAIL + 200
 
@@ -1521,6 +1561,7 @@ def bake(site):
                 if max(abs(x), abs(z)) < DETAIL and not kept_out(x, z, 2):
                     hh = num(t.get('height'))
                     trees += [q(x), q(z), int(round((hh or 0) * 10))]
+                    tree_kind.append(tree_form(t))
             continue
         kind = None
         for k, f in AREA:
@@ -1567,6 +1608,7 @@ def bake(site):
                     x, z = a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u
                     if max(abs(x), abs(z)) < DETAIL and not kept_out(x, z, 2):
                         trees += [q(x), q(z), 0]
+                        tree_kind.append(tree_form(t))
         elif t.get('barrier') in ('hedge',) and False:
             pass
 
@@ -1670,7 +1712,7 @@ def bake(site):
     data = {
         'v': 1, 'site': site, 'attribution': '© OpenStreetMap contributors', 'licence': 'ODbL',
         'frame': {'lat0': fr.lat0, 'lon0': fr.lon0, 'rot': fr.rot, 'dx': fr.dx, 'dz': fr.dz},
-        'landmarks': landmarks, 'b': out_b, 'e': ''.join(str(e) for e in eras), 'ef': ef, 'r': roads, 'a': areas, 'rl': rails, 't': trees, 'sf': sf, 'sky': sky, 'river': river,
+        'landmarks': landmarks, 'b': out_b, 'e': ''.join(str(e) for e in eras), 'ef': ef, 'r': roads, 'a': areas, 'rl': rails, 't': trees, 'ts': ''.join(tree_kind), 'sf': sf, 'sky': sky, 'river': river,
         'rv': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in water], 'bg': bridges, 'dk': docks,
         'od': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in odocks], 'pr': piers, 'fs': shore, 'lk': locks, 'cn': canals,
     }
@@ -1678,7 +1720,7 @@ def bake(site):
     with open(p, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
     rep = {'site': site, 'buildings': len(out_b), 'heights': stats, 'styles': style_n, 'roads': len(roads), 'areas': len(areas), 'rails': len(rails),
-           'trees': len(trees) // 3, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'lock_gates': len(locks) // 3, 'canal_runs': [len(canals), round(sum(math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]) for c in canals for i in range(1, len(c) - 3, 2)) / 10)], 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
+           'trees': len(trees) // 3, 'tree_forms': {k: tree_kind.count(k) for k in sorted(set(tree_kind))}, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'lock_gates': len(locks) // 3, 'canal_runs': [len(canals), round(sum(math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]) for c in canals for i in range(1, len(c) - 3, 2)) / 10)], 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
     print(json.dumps(rep, indent=1))
     return rep
 

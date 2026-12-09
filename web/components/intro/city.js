@@ -1555,7 +1555,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       lod.addLevel(mk(geo, true), 0);
       lod.addLevel(farGeo === 'none' ? new THREE.Object3D() : mk(farGeo, true), farAt);
       // (render_intro.py counts a level drawn on vertices an earlier level already has as a copy: lodCopy)
-      const shares = (gg) => gg && gg.userData && gg.userData.sharesWith === geo;
+      const base = (geo.userData && geo.userData.sharesWith) || geo;
+      const shares = (gg) => gg && gg.userData && gg.userData.sharesWith === base;
       if (shares(farGeo)) lod.levels[1].object.userData.lodCopy = true;
       if (thin && farGeo !== 'none' && items.length >= thin.keep) { const t = mk(farGeo, true, thin); t.userData.lodCopy = true; lod.addLevel(t, thin.at); }
       const used = new Set([geo, farGeo]);
@@ -1971,61 +1972,178 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
 
   yield;
   // ---------------------------------------------------------------- trees: mapped street trees, then the parks and squares
+  // Each tree has a form: ts in the bake, from OpenStreetMap's genus, species or leaf_type (bake_city.py's TREE_FORM),
+  // else drawn from where it stands, after the mix the mapped trees show (planes ring the squares and line the avenues):
+  // 1 plane (tall and open: separate clumps on a long pale stem), 2 large broadleaf (lime, oak, chestnut: a full round
+  // crown), 3 small ornamental (cherry, pear, rowan, purple plum), 4 slender (birch, ginkgo, alder), 5 conifer.
+  // The budget is in canopy lobes (instances), not trees: the old 6 lobes a tree at 1400 and 5200 trees. The smaller
+  // forms have fewer lobes, so more trees fit in it. And it is weighed by what a lobe costs a frame where it stands
+  // (the camera keeps near the campus, so a near lobe is drawn finer): no more than the old fill spent at any of the
+  // five, with a margin (desktop 30-47k, mobile 13-18k; render_intro.py prints it). The trees go nearest the campus first, loosely, so a park thins out rather
+  // than stopping at a line
   const trees = [];
-  const maxTrees = mobile ? 1400 : 5200;
-  const T = data.t || [];
-  for (let i = 0; i < T.length && trees.length < maxTrees * 0.6; i += 3) {
-    const x = T[i] / 10, z = T[i + 1] / 10;
-    if (Math.hypot(x, z) > R || !keep(x, z)) continue;
-    const h = T[i + 2] ? T[i + 2] / 10 : 11 + r() * 9;
-    trees.push([x, z, Math.max(6, h), (h * 0.32) * (0.8 + r() * 0.4)]);
+  const maxTrees = mobile ? 1800 : 6600;
+  // (Queen Mary's old fill spent half as much again as the others, 46k: its mapped trees and Mile End Park lie round the
+  // campus; at 1.4 times the budget its frames still draw fewer triangles than they did)
+  const maxLobes = mobile ? 8000 : 29600, maxCost = (mobile ? 12000 : 29000) * (site === 'qmul' ? 1.4 : 1);
+  const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 3 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
+  let lobesN = 0, costN = 0;
+  const T = data.t || [], TS = data.ts || '';
+  const MIX = {
+    street: [34, 25, 29, 12, 0], tall: [65, 35, 0, 0, 0], square: [70, 24, 0, 6, 0], lawn: [42, 36, 10, 12, 0],
+    avenue: [48, 52, 0, 0, 0], belt: [44, 48, 0, 8, 0], grove: [28, 44, 6, 12, 10], wood: [0, 58, 6, 21, 15],
+  };
+  const pick = (w) => { let u = r() * 100; for (let i = 0; i < w.length; i++) { u -= w[i]; if (u < 0) return i + 1; } return 2; };
+  // a tree: [x, z, height, crown radius, form, lobes]; heights where the map has none
+  const LOBES = [0, 5, 4, 3, 3, 3];
+  const mkTree = (x, z, f, hm) => {
+    const H0 = [0, 16, 12, 6, 10, 9][f], HR = [0, 10, 9, 4, 7, 8][f], CR = [0, 0.36, 0.34, 0.42, 0.2, 0.23][f];
+    const h = hm ? Math.max(5, hm) : H0 + r() * HR;
+    return [x, z, h, h * CR * (0.85 + r() * 0.3), f, LOBES[f] + (r() < 0.5 ? 1 : 0)];
+  };
+  const take = (t) => {
+    const c = t[5] * lobeCost(t[0], t[1]);
+    if (trees.length >= maxTrees || lobesN + t[5] > maxLobes || costN + c > maxCost) return false;
+    trees.push(t); lobesN += t[5]; costN += c; return true;
+  };
+  // trees inside a grove or a wood: their crowns run together, so three lobes read the same
+  const thinner = (t) => { t[5] = 3; return t; };
+  // mapped trees, nearest the campus first
+  const mi = [];
+  for (let i = 0; i + 2 < T.length; i += 3) { const x = T[i] / 10, z = T[i + 1] / 10, d = Math.hypot(x, z); if (d <= R && keep(x, z)) mi.push([d, i]); }
+  mi.sort((p, q) => p[0] - q[0]);
+  const near5 = new Map(), cell5 = (x, z) => Math.floor(x / 5) * 100003 + Math.floor(z / 5);
+  for (const [, i] of mi) {
+    if (trees.length >= maxTrees * 0.6) break;
+    const x = T[i] / 10, z = T[i + 1] / 10, hm = T[i + 2] / 10;
+    let f = +(TS[i / 3] || 0);
+    if (f === 0 || f === 6) f = hm >= 17 ? pick(MIX.tall) : pick(MIX.street.map((w, j) => (f === 6 && j === 4 ? 0 : w)));
+    if (take(mkTree(x, z, f, hm))) near5.set(cell5(x, z), true);
+    else if (trees.length >= maxTrees) break;
   }
+  const mappedNear = (x, z) => { for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (near5.has(cell5(x + dx * 5, z + dz * 5))) return true; return false; };
   const pip = (x, z, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) ins = !ins; } return ins; };
   const edgeD = (x, z, ring) => { let d = Infinity; for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; const dx = x1 - x0, dz = z1 - z0; const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - x0 - dx * t, z - z0 - dz * t)); } return d; };
-  areas.filter((a) => a.kind === 1 || a.kind === 3).sort((a, b) => Math.abs(ringArea(a.rings[0])) - Math.abs(ringArea(b.rings[0]))).forEach((a) => {
+  const segD = (x, z, x0, z0, x1, z1) => { const dx = x1 - x0, dz = z1 - z0; const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); };
+  // groves and open lawns in the big parks: a smooth noise field, about 60 m across
+  const hs2 = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    return (hs2(i, j) * (1 - su) + hs2(i + 1, j) * su) * (1 - sv) + (hs2(i, j + 1) * (1 - su) + hs2(i + 1, j + 1) * su) * sv; };
+  const paths = roads.filter((rd) => rd.cls >= 4);
+  // every park, square and wood offers candidate trees; all are drawn from the random stream in a fixed order, then the
+  // nearest are planted until the budget runs out (the old fill went smallest park first, and ran out before any park
+  // over about 1.5 ha: Kensington Gardens and the Bloomsbury squares had no trees but their mapped ones)
+  const cand = [];
+  let np = 0;
+  for (const a of areas) {
+    if (a.kind !== 1 && a.kind !== 3) continue;
+    if (++np % 60 === 0) yield;
     const ring = a.rings[0];
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     ring.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
-    const big = (x1 - x0) * (z1 - z0) > 120000;
+    if (Math.hypot(Math.max(0, Math.abs((x0 + x1) / 2) - (x1 - x0) / 2), Math.max(0, Math.abs((z0 + z1) / 2) - (z1 - z0) / 2)) > R) continue;
+    const big = (x1 - x0) * (z1 - z0) > 120000, wood = a.kind === 3;
     const step = big ? 14 : 9;
+    // the park's own paths: kept clear, and in the big parks the long straight walks are avenues
+    const own = big ? paths.filter((rd) => rd.pts.some(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1)) : [];
+    const onPath = (px, pz) => own.some((rd) => { for (let i = 0; i + 1 < rd.pts.length; i++) if (segD(px, pz, rd.pts[i][0], rd.pts[i][1], rd.pts[i + 1][0], rd.pts[i + 1][1]) < rd.w / 2 + 2) return true; return false; });
     for (let x = x0 + 3; x < x1; x += step) for (let z = z0 + 3; z < z1; z += step) {
-      if (trees.length >= maxTrees) return;
-      const px = x + (r() - 0.5) * step * 0.8, pz = z + (r() - 0.5) * step * 0.8;
-      if (Math.hypot(px, pz) > R || !keep(px, pz) || !pip(px, pz, ring)) continue;
+      const px = x + (r() - 0.5) * step * 0.8, pz = z + (r() - 0.5) * step * 0.8, u = r();
+      const d = Math.hypot(px, pz);
+      if (d > R || !pip(px, pz, ring) || !keep(px, pz)) continue;
       const e = edgeD(px, pz, ring);
-      const pr = a.kind === 3 ? 0.8 : e < 10 ? 0.8 : big ? 0.07 : 0.3;
-      if (r() < pr) trees.push([px, pz, 13 + r() * 10, 4.6 + r() * 3.2]);
+      let pr, mix;
+      let dense = false;
+      if (wood) { pr = 0.8; mix = MIX.wood; dense = true; }
+      else if (big) {
+        const g = vn(px / 60, pz / 60) * 0.65 + vn(px / 23 + 7.3, pz / 23 - 2.1) * 0.35;
+        if (e < 10) { pr = 0.62; mix = MIX.belt; } else if (g > 0.6) { pr = 0.46; mix = MIX.grove; dense = true; } else if (g > 0.5) { pr = 0.15; mix = MIX.grove; } else { pr = 0.045; mix = MIX.lawn; }
+      } else if (e < 10) { pr = 0.8; mix = MIX.square; } else { pr = 0.3; mix = MIX.lawn; }
+      if (u >= pr || mappedNear(px, pz) || (big && onPath(px, pz))) continue;
+      cand.push([d * (0.7 + 0.6 * r()), px, pz, mix, dense]);
     }
-  });
+    // avenues: both sides of a big park's straight walks over 60 m, a tree every 13 m, 3.5 m off the path's edge
+    own.forEach((rd) => {
+      for (let i = 0; i + 1 < rd.pts.length; i++) {
+        const [ax, az] = rd.pts[i], [bx, bz] = rd.pts[i + 1], L = Math.hypot(bx - ax, bz - az);
+        if (L < 60) continue;
+        const nx = -(bz - az) / L, nz = (bx - ax) / L, off = rd.w / 2 + 3.5;
+        for (let s2 = 5; s2 < L - 5; s2 += 13) for (const sd of [-1, 1]) {
+          const px = ax + ((bx - ax) * s2) / L + nx * off * sd, pz = az + ((bz - az) * s2) / L + nz * off * sd, u = r();
+          if (u > 0.8 || Math.hypot(px, pz) > R || !pip(px, pz, ring) || !keep(px, pz) || mappedNear(px, pz)) continue;
+          cand.push([Math.hypot(px, pz) * (0.7 + 0.6 * r()), px, pz, MIX.avenue]);
+        }
+      }
+    });
+  }
+  cand.sort((p, q) => p[0] - q[0]);
+  for (const [, px, pz, mix, dense] of cand) { const t = mkTree(px, pz, pick(mix), 0); if (!take(dense ? thinner(t) : t) && trees.length >= maxTrees) break; }
   yield;
-  const leafCols = ['#4f6b35', '#5d7a3c', '#46602f', '#6b7f43', '#55703a', '#7a8a48', '#8a7f3c'];
+  // each form's leaves (instance colours under the foliage shader's mottling) and bark
+  const LEAF = [null, ['#5d7438', '#667c3c', '#55692f', '#71823f', '#5f7034'], ['#4f6b35', '#46602f', '#55703a', '#3f5a2c', '#4b6532'],
+    ['#6e8442', '#7a8a48', '#8a7f3c', '#5a3a36', '#6a8a4a'], ['#7a8c48', '#6b7f43', '#86904a', '#748a46'], ['#2f4a2e', '#34502f', '#2b4430', '#3a5236']];
+  const BARK = [null, '#8e8872', '#5a5047', '#5e5249', '#a19d92', '#4e3e34'];
   const canopy = [], trunk = [], blob = [];
-  trees.forEach(([x, z, h, cr]) => {
-    const lobes = 5 + Math.floor(r() * 3);
-    let col = null;
-    for (let i = 0; i < lobes; i++) {
-      const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * cr * 0.62;
-      const s = cr * (0.42 + r() * 0.2);
-      m4.compose(new THREE.Vector3(x + Math.cos(a) * rad, h - cr * 0.6 + (r() - 0.35) * cr * 0.75, z + Math.sin(a) * rad), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 3, r() * 3)), new THREE.Vector3(s, s, s));
-      const c = new THREE.Color(leafCols[Math.floor(r() * leafCols.length)]).multiplyScalar(0.85 + r() * 0.3);
-      canopy.push([m4.clone(), c]);
-      col = col || c;
+  const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scl = new THREE.Vector3(), eul = new THREE.Euler();
+  const lobeAt = (x, y, z, sx, sy, sz, c) => {
+    m4.compose(pos.set(x, y, z), quat.setFromEuler(eul.set(r() * 3, r() * 3, r() * 3)), scl.set(sx, sy, sz));
+    canopy.push([m4.clone(), c]);
+  };
+  trees.forEach(([x, z, h, cr, f, nl]) => {
+    const pal = LEAF[f], base = new THREE.Color(pal[Math.floor(r() * pal.length)]).multiplyScalar(0.85 + r() * 0.3);
+    const tint = () => base.clone().multiplyScalar(0.88 + r() * 0.24);
+    let bot, by, bs;
+    if (f === 1) {
+      // plane: a high, broad, open crown of separate clumps round a top one, on a long clear stem
+      const a0 = r() * Math.PI * 2;
+      for (let i = 0; i < nl; i++) {
+        if (i === 0) { const s = cr * (0.4 + r() * 0.1); lobeAt(x + (r() - 0.5) * cr * 0.3, h - s * 0.85, z + (r() - 0.5) * cr * 0.3, s, s * 0.85, s, tint()); continue; }
+        const a = a0 + ((i - 1) / (nl - 1)) * Math.PI * 2 + (r() - 0.5) * 0.7, rad = cr * (0.5 + r() * 0.3), s = cr * (0.3 + r() * 0.12);
+        lobeAt(x + Math.cos(a) * rad, h - cr * (0.55 + r() * 0.45), z + Math.sin(a) * rad, s, s * 0.8, s, tint());
+      }
+      bot = h - cr * 1.25; by = h - cr * 0.65; bs = [cr * 1.02, cr * 0.72, cr * 1.02];
+    } else if (f === 4 || f === 5) {
+      // slender (an upright oval) and conifer (a cone): lobes stacked up the stem, the conifer's narrowing to the top
+      const ch = h * (f === 5 ? 0.78 : 0.62), y0 = h - ch;
+      for (let i = 0; i < nl; i++) {
+        const t = (i + 0.5) / nl, w = f === 5 ? cr * (1.05 - 0.75 * t) : cr * (0.72 + 0.45 * Math.sin(Math.PI * t));
+        lobeAt(x + (r() - 0.5) * cr * 0.25, y0 + ch * t, z + (r() - 0.5) * cr * 0.25, w, (ch / nl) * 0.78, w, tint());
+      }
+      bot = y0; by = y0 + ch * 0.48; bs = [cr * (f === 5 ? 0.8 : 0.95), ch * 0.5, cr * (f === 5 ? 0.8 : 0.95)];
+    } else {
+      // large broadleaf and small ornamental: a full rounded crown of overlapping lobes
+      for (let i = 0; i < nl; i++) {
+        const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * cr * (f === 3 ? 0.5 : 0.6), s = cr * (f === 3 ? 0.5 + r() * 0.15 : 0.44 + r() * 0.18);
+        lobeAt(x + Math.cos(a) * rad, h - cr * 0.6 + (r() - 0.35) * cr * 0.7, z + Math.sin(a) * rad, s, s, s, tint());
+      }
+      bot = h - cr * 0.85; by = h - cr * 0.55; bs = [cr * 0.98, cr * 0.85, cr * 0.98];
     }
-    // far off (a few pixels across) the whole canopy as one blob, as wide as its lobes spread and a little flattened
-    m4.compose(new THREE.Vector3(x, h - cr * 0.55, z), q0, new THREE.Vector3(cr * 0.98, cr * 0.85, cr * 0.98));
-    blob.push([m4.clone(), col]);
-    m4.compose(new THREE.Vector3(x, 0, z), q0, new THREE.Vector3(0.45, h - cr * 0.8, 0.45));
-    trunk.push([m4.clone(), new THREE.Color('#5a5047')]);
+    // far off (a few pixels across) the whole canopy as one blob, as wide as its lobes spread
+    m4.compose(pos.set(x, by, z), q0, scl.set(bs[0], bs[1], bs[2]));
+    blob.push([m4.clone(), base]);
+    m4.compose(pos.set(x, 0, z), q0, scl.set(f === 1 ? 0.6 : f === 4 ? 0.32 : 0.45, Math.max(1, bot + cr * 0.15), f === 1 ? 0.6 : f === 4 ? 0.32 : 0.45));
+    trunk.push([m4.clone(), new THREE.Color(BARK[f]).multiplyScalar(0.9 + r() * 0.2)]);
   });
-  const bx2 = groundBox();
-  // canopies: 80-triangle lobes near the camera, 40-triangle ones from 400 m (10 to 15 pixels across there) and 20-triangle
-  // ones from 650 m (a few pixels across), all three on the same vertices; half of them, larger, from 1100 m; and one
-  // blob a tree from 1800 m (where a tree is about 4 pixels across). Distances are from each 400 m tile's centre
+  group.userData.trees = { n: trees.length, lobes: lobesN + ', cost ' + Math.round(costN), forms: [1, 2, 3, 4, 5].map((k) => trees.filter((t) => t[4] === k).length).join('/') };
+  // trunks: three-sided and open at both ends (under the canopy and on the ground): 6 triangles, not 10
+  const bx2 = new THREE.BufferGeometry();
+  {
+    const v = [], ix = [];
+    for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; v.push(Math.cos(a) * 0.58, 0, Math.sin(a) * 0.58, Math.cos(a) * 0.58, 1, Math.sin(a) * 0.58); }
+    for (let k = 0; k < 3; k++) { const p = k * 2, q = ((k + 1) % 3) * 2; ix.push(p, q + 1, q, p, p + 1, q + 1); }
+    bx2.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    bx2.setIndex(ix);
+    bx2.computeVertexNormals();
+  }
+  // canopies: 80-triangle lobes near the camera (40 on mobile), 20-triangle ones from 300 m (a lobe about 20 pixels
+  // across there, and many overlapping in a crown under the foliage's mottling), all on the same vertices; half of them,
+  // larger, from 850 m (about 6 pixels); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
+  // Distances are from each 400 m tile's centre
   const lobe = treeLevels(5);
-  inst(lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.mid, 400, null,
-    [{ geo: lobe.far, at: 650, keep: 1, grow: 1 }, { geo: lobe.far, at: 1100, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
-  // trunks: half a metre wide and under the canopy, so not drawn beyond 900 m of their tile
-  inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 900);
+  inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, 300, null,
+    [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
+  // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
+  inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
 
   yield;
   // ---------------------------------------------------------------- the real skyline beyond the map
