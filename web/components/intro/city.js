@@ -1978,11 +1978,11 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // The budget is in canopy lobes (instances), not trees: the old 6 lobes a tree at 1400 and 5200 trees. The smaller
   // forms have fewer lobes, so more trees fit in it. And it is weighed by what a lobe costs a frame where it stands
   // (the camera keeps near the campus, so a near lobe is drawn finer): no more than the old fill spent at any of the
-  // five (desktop 30-47k, mobile 13-18k). The trees go nearest the campus first, loosely, so a park thins out rather
+  // five (desktop 30-47k, mobile 13-18k; render_intro.py prints it). The trees go nearest the campus first, loosely, so a park thins out rather
   // than stopping at a line
   const trees = [];
   const maxTrees = mobile ? 1800 : 6600;
-  const maxLobes = mobile ? 8000 : 29600, maxCost = mobile ? 13500 : 32000;
+  const maxLobes = mobile ? 8000 : 29600, maxCost = mobile ? 13000 : 30000;
   const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 3 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
   let lobesN = 0, costN = 0;
   const T = data.t || [], TS = data.ts || '';
@@ -2054,7 +2054,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       if (wood) { pr = 0.8; mix = MIX.wood; dense = true; }
       else if (big) {
         const g = vn(px / 60, pz / 60) * 0.65 + vn(px / 23 + 7.3, pz / 23 - 2.1) * 0.35;
-        if (e < 10) { pr = 0.62; mix = MIX.belt; } else if (g > 0.6) { pr = 0.46; mix = MIX.grove; dense = true; } else if (g > 0.52) { pr = 0.12; mix = MIX.grove; } else { pr = 0.02; mix = MIX.lawn; }
+        if (e < 10) { pr = 0.62; mix = MIX.belt; } else if (g > 0.6) { pr = 0.46; mix = MIX.grove; dense = true; } else if (g > 0.5) { pr = 0.15; mix = MIX.grove; } else { pr = 0.045; mix = MIX.lawn; }
       } else if (e < 10) { pr = 0.8; mix = MIX.square; } else { pr = 0.3; mix = MIX.lawn; }
       if (u >= pr || mappedNear(px, pz) || (big && onPath(px, pz))) continue;
       cand.push([d * (0.7 + 0.6 * r()), px, pz, mix, dense]);
@@ -2138,8 +2138,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const lobe = treeLevels(5);
   inst(lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.mid, 280, null,
     [{ geo: lobe.far, at: 480, keep: 1, grow: 1 }, { geo: lobe.far, at: 1100, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
-  // trunks: half a metre wide and under the canopy, so not drawn beyond 900 m of their tile
-  inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 900);
+  // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
+  inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
 
   yield;
   // ---------------------------------------------------------------- the real skyline beyond the map
