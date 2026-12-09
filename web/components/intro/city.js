@@ -1995,8 +1995,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     return [x, z, h, h * CR * (0.85 + r() * 0.3), f, LOBES[f] + (r() < 0.5 ? 1 : 0)];
   };
   const take = (t) => { if (trees.length >= maxTrees || lobesN + t[5] > maxLobes) return false; trees.push(t); lobesN += t[5]; return true; };
-  // trees inside a grove or a wood: their crowns run together, so one lobe fewer reads the same
-  const thinner = (t) => { t[5] = Math.max(3, t[5] - 1); return t; };
+  // trees inside a grove or a wood: their crowns run together, so three lobes read the same
+  const thinner = (t) => { t[5] = 3; return t; };
   // mapped trees, nearest the campus first
   const mi = [];
   for (let i = 0; i + 2 < T.length; i += 3) { const x = T[i] / 10, z = T[i + 1] / 10, d = Math.hypot(x, z); if (d <= R && keep(x, z)) mi.push([d, i]); }
@@ -2046,20 +2046,20 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       if (wood) { pr = 0.8; mix = MIX.wood; dense = true; }
       else if (big) {
         const g = vn(px / 60, pz / 60) * 0.65 + vn(px / 23 + 7.3, pz / 23 - 2.1) * 0.35;
-        if (e < 10) { pr = 0.75; mix = MIX.belt; } else if (g > 0.6) { pr = 0.62; mix = MIX.grove; dense = true; } else if (g > 0.52) { pr = 0.2; mix = MIX.grove; } else { pr = 0.025; mix = MIX.lawn; }
+        if (e < 10) { pr = 0.62; mix = MIX.belt; } else if (g > 0.6) { pr = 0.46; mix = MIX.grove; dense = true; } else if (g > 0.52) { pr = 0.12; mix = MIX.grove; } else { pr = 0.02; mix = MIX.lawn; }
       } else if (e < 10) { pr = 0.8; mix = MIX.square; } else { pr = 0.3; mix = MIX.lawn; }
       if (u >= pr || mappedNear(px, pz) || (big && onPath(px, pz))) continue;
       cand.push([d, px, pz, mix, dense]);
     }
-    // avenues: both sides of a big park's straight walks over 60 m, a tree every 11 m, 3.5 m off the path's edge
+    // avenues: both sides of a big park's straight walks over 60 m, a tree every 13 m, 3.5 m off the path's edge
     own.forEach((rd) => {
       for (let i = 0; i + 1 < rd.pts.length; i++) {
         const [ax, az] = rd.pts[i], [bx, bz] = rd.pts[i + 1], L = Math.hypot(bx - ax, bz - az);
         if (L < 60) continue;
         const nx = -(bz - az) / L, nz = (bx - ax) / L, off = rd.w / 2 + 3.5;
-        for (let s2 = 5; s2 < L - 5; s2 += 11) for (const sd of [-1, 1]) {
+        for (let s2 = 5; s2 < L - 5; s2 += 13) for (const sd of [-1, 1]) {
           const px = ax + ((bx - ax) * s2) / L + nx * off * sd, pz = az + ((bz - az) * s2) / L + nz * off * sd, u = r();
-          if (u > 0.85 || Math.hypot(px, pz) > R || !pip(px, pz, ring) || !keep(px, pz) || mappedNear(px, pz)) continue;
+          if (u > 0.8 || Math.hypot(px, pz) > R || !pip(px, pz, ring) || !keep(px, pz) || mappedNear(px, pz)) continue;
           cand.push([Math.hypot(px, pz), px, pz, MIX.avenue]);
         }
       }
