@@ -1995,6 +1995,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     return [x, z, h, h * CR * (0.85 + r() * 0.3), f, LOBES[f] + (r() < 0.5 ? 1 : 0)];
   };
   const take = (t) => { if (trees.length >= maxTrees || lobesN + t[5] > maxLobes) return false; trees.push(t); lobesN += t[5]; return true; };
+  // trees inside a grove or a wood: their crowns run together, so one lobe fewer reads the same
+  const thinner = (t) => { t[5] = Math.max(3, t[5] - 1); return t; };
   // mapped trees, nearest the campus first
   const mi = [];
   for (let i = 0; i + 2 < T.length; i += 3) { const x = T[i] / 10, z = T[i + 1] / 10, d = Math.hypot(x, z); if (d <= R && keep(x, z)) mi.push([d, i]); }
@@ -2040,13 +2042,14 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       if (d > R || !pip(px, pz, ring) || !keep(px, pz)) continue;
       const e = edgeD(px, pz, ring);
       let pr, mix;
-      if (wood) { pr = 0.8; mix = MIX.wood; }
+      let dense = false;
+      if (wood) { pr = 0.8; mix = MIX.wood; dense = true; }
       else if (big) {
         const g = vn(px / 60, pz / 60) * 0.65 + vn(px / 23 + 7.3, pz / 23 - 2.1) * 0.35;
-        if (e < 10) { pr = 0.75; mix = MIX.belt; } else if (g > 0.6) { pr = 0.62; mix = MIX.grove; } else if (g > 0.52) { pr = 0.2; mix = MIX.grove; } else { pr = 0.025; mix = MIX.lawn; }
+        if (e < 10) { pr = 0.75; mix = MIX.belt; } else if (g > 0.6) { pr = 0.62; mix = MIX.grove; dense = true; } else if (g > 0.52) { pr = 0.2; mix = MIX.grove; } else { pr = 0.025; mix = MIX.lawn; }
       } else if (e < 10) { pr = 0.8; mix = MIX.square; } else { pr = 0.3; mix = MIX.lawn; }
       if (u >= pr || mappedNear(px, pz) || (big && onPath(px, pz))) continue;
-      cand.push([d, px, pz, mix]);
+      cand.push([d, px, pz, mix, dense]);
     }
     // avenues: both sides of a big park's straight walks over 60 m, a tree every 11 m, 3.5 m off the path's edge
     own.forEach((rd) => {
@@ -2063,7 +2066,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     });
   }
   cand.sort((p, q) => p[0] - q[0]);
-  for (const [, px, pz, mix] of cand) if (!take(mkTree(px, pz, pick(mix), 0))) break;
+  for (const [, px, pz, mix, dense] of cand) { const t = mkTree(px, pz, pick(mix), 0); if (!take(dense ? thinner(t) : t)) break; }
   yield;
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
   const LEAF = [null, ['#5d7438', '#667c3c', '#55692f', '#71823f', '#5f7034'], ['#4f6b35', '#46602f', '#55703a', '#3f5a2c', '#4b6532'],
@@ -2121,12 +2124,12 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     bx2.setIndex(ix);
     bx2.computeVertexNormals();
   }
-  // canopies: 80-triangle lobes near the camera, 40-triangle ones from 400 m (10 to 15 pixels across there) and 20-triangle
-  // ones from 650 m (a few pixels across), all three on the same vertices; half of them, larger, from 1100 m; and one
-  // blob a tree from 1800 m (where a tree is about 4 pixels across). Distances are from each 400 m tile's centre
+  // canopies: 80-triangle lobes near the camera, 40-triangle ones from 280 m (a lobe about 20 pixels across there) and
+  // 20-triangle ones from 480 m (about 12 pixels), all three on the same vertices; half of them, larger, from 1100 m; and
+  // one blob a tree from 1800 m (where a tree is about 4 pixels across). Distances are from each 400 m tile's centre
   const lobe = treeLevels(5);
-  inst(lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.mid, 400, null,
-    [{ geo: lobe.far, at: 650, keep: 1, grow: 1 }, { geo: lobe.far, at: 1100, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
+  inst(lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.mid, 280, null,
+    [{ geo: lobe.far, at: 480, keep: 1, grow: 1 }, { geo: lobe.far, at: 1100, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy, so not drawn beyond 900 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 900);
 
