@@ -1983,7 +1983,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // than stopping at a line
   const trees = [];
   const maxTrees = mobile ? 1800 : 6600;
-  const maxLobes = mobile ? 8000 : 29600, maxCost = mobile ? 12000 : 29000;
+  // (Queen Mary's old fill spent half as much again as the others, 46k: its mapped trees and Mile End Park lie round the
+  // campus; at 1.4 times the budget its frames still draw fewer triangles than they did)
+  const maxLobes = mobile ? 8000 : 29600, maxCost = (mobile ? 12000 : 29000) * (site === 'qmul' ? 1.4 : 1);
   const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 3 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
   let lobesN = 0, costN = 0;
   const T = data.t || [], TS = data.ts || '';
