@@ -1555,7 +1555,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       lod.addLevel(mk(geo, true), 0);
       lod.addLevel(farGeo === 'none' ? new THREE.Object3D() : mk(farGeo, true), farAt);
       // (render_intro.py counts a level drawn on vertices an earlier level already has as a copy: lodCopy)
-      const shares = (gg) => gg && gg.userData && gg.userData.sharesWith === geo;
+      const base = (geo.userData && geo.userData.sharesWith) || geo;
+      const shares = (gg) => gg && gg.userData && gg.userData.sharesWith === base;
       if (shares(farGeo)) lod.levels[1].object.userData.lodCopy = true;
       if (thin && farGeo !== 'none' && items.length >= thin.keep) { const t = mk(farGeo, true, thin); t.userData.lodCopy = true; lod.addLevel(t, thin.at); }
       const used = new Set([geo, farGeo]);
@@ -1978,11 +1979,11 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // The budget is in canopy lobes (instances), not trees: the old 6 lobes a tree at 1400 and 5200 trees. The smaller
   // forms have fewer lobes, so more trees fit in it. And it is weighed by what a lobe costs a frame where it stands
   // (the camera keeps near the campus, so a near lobe is drawn finer): no more than the old fill spent at any of the
-  // five (desktop 30-47k, mobile 13-18k; render_intro.py prints it). The trees go nearest the campus first, loosely, so a park thins out rather
+  // five, with a margin (desktop 30-47k, mobile 13-18k; render_intro.py prints it). The trees go nearest the campus first, loosely, so a park thins out rather
   // than stopping at a line
   const trees = [];
   const maxTrees = mobile ? 1800 : 6600;
-  const maxLobes = mobile ? 8000 : 29600, maxCost = mobile ? 13000 : 30000;
+  const maxLobes = mobile ? 8000 : 29600, maxCost = mobile ? 12000 : 29000;
   const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 3 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
   let lobesN = 0, costN = 0;
   const T = data.t || [], TS = data.ts || '';
@@ -2132,12 +2133,13 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     bx2.setIndex(ix);
     bx2.computeVertexNormals();
   }
-  // canopies: 80-triangle lobes near the camera, 40-triangle ones from 280 m (a lobe about 20 pixels across there) and
-  // 20-triangle ones from 480 m (about 12 pixels), all three on the same vertices; half of them, larger, from 1100 m; and
-  // one blob a tree from 1800 m (where a tree is about 4 pixels across). Distances are from each 400 m tile's centre
+  // canopies: 80-triangle lobes near the camera (40 on mobile), 20-triangle ones from 300 m (a lobe about 20 pixels
+  // across there, and many overlapping in a crown under the foliage's mottling), all on the same vertices; half of them,
+  // larger, from 850 m (about 6 pixels); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
+  // Distances are from each 400 m tile's centre
   const lobe = treeLevels(5);
-  inst(lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.mid, 280, null,
-    [{ geo: lobe.far, at: 480, keep: 1, grow: 1 }, { geo: lobe.far, at: 1100, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
+  inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, 300, null,
+    [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
 
