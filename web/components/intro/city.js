@@ -1976,11 +1976,15 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // 1 plane (tall and open: separate clumps on a long pale stem), 2 large broadleaf (lime, oak, chestnut: a full round
   // crown), 3 small ornamental (cherry, pear, rowan, purple plum), 4 slender (birch, ginkgo, alder), 5 conifer.
   // The budget is in canopy lobes (instances), not trees: the old 6 lobes a tree at 1400 and 5200 trees. The smaller
-  // forms have fewer lobes, so more trees fit in it, and they go where they show: nearest the campus first
+  // forms have fewer lobes, so more trees fit in it. And it is weighed by what a lobe costs a frame where it stands
+  // (the camera keeps near the campus, so a near lobe is drawn finer): no more than the old fill spent at any of the
+  // five (desktop 30-47k, mobile 13-18k). The trees go nearest the campus first, loosely, so a park thins out rather
+  // than stopping at a line
   const trees = [];
   const maxTrees = mobile ? 1800 : 6600;
-  const maxLobes = mobile ? 8000 : 29600;
-  let lobesN = 0;
+  const maxLobes = mobile ? 8000 : 29600, maxCost = mobile ? 13500 : 32000;
+  const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 3 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
+  let lobesN = 0, costN = 0;
   const T = data.t || [], TS = data.ts || '';
   const MIX = {
     street: [34, 25, 29, 12, 0], tall: [65, 35, 0, 0, 0], square: [70, 24, 0, 6, 0], lawn: [42, 36, 10, 12, 0],
@@ -1994,7 +1998,11 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     const h = hm ? Math.max(5, hm) : H0 + r() * HR;
     return [x, z, h, h * CR * (0.85 + r() * 0.3), f, LOBES[f] + (r() < 0.5 ? 1 : 0)];
   };
-  const take = (t) => { if (trees.length >= maxTrees || lobesN + t[5] > maxLobes) return false; trees.push(t); lobesN += t[5]; return true; };
+  const take = (t) => {
+    const c = t[5] * lobeCost(t[0], t[1]);
+    if (trees.length >= maxTrees || lobesN + t[5] > maxLobes || costN + c > maxCost) return false;
+    trees.push(t); lobesN += t[5]; costN += c; return true;
+  };
   // trees inside a grove or a wood: their crowns run together, so three lobes read the same
   const thinner = (t) => { t[5] = 3; return t; };
   // mapped trees, nearest the campus first
@@ -2007,8 +2015,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     const x = T[i] / 10, z = T[i + 1] / 10, hm = T[i + 2] / 10;
     let f = +(TS[i / 3] || 0);
     if (f === 0 || f === 6) f = hm >= 17 ? pick(MIX.tall) : pick(MIX.street.map((w, j) => (f === 6 && j === 4 ? 0 : w)));
-    if (!take(mkTree(x, z, f, hm))) break;
-    near5.set(cell5(x, z), true);
+    if (take(mkTree(x, z, f, hm))) near5.set(cell5(x, z), true);
+    else if (trees.length >= maxTrees) break;
   }
   const mappedNear = (x, z) => { for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (near5.has(cell5(x + dx * 5, z + dz * 5))) return true; return false; };
   const pip = (x, z, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) ins = !ins; } return ins; };
@@ -2049,7 +2057,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         if (e < 10) { pr = 0.62; mix = MIX.belt; } else if (g > 0.6) { pr = 0.46; mix = MIX.grove; dense = true; } else if (g > 0.52) { pr = 0.12; mix = MIX.grove; } else { pr = 0.02; mix = MIX.lawn; }
       } else if (e < 10) { pr = 0.8; mix = MIX.square; } else { pr = 0.3; mix = MIX.lawn; }
       if (u >= pr || mappedNear(px, pz) || (big && onPath(px, pz))) continue;
-      cand.push([d, px, pz, mix, dense]);
+      cand.push([d * (0.7 + 0.6 * r()), px, pz, mix, dense]);
     }
     // avenues: both sides of a big park's straight walks over 60 m, a tree every 13 m, 3.5 m off the path's edge
     own.forEach((rd) => {
@@ -2060,13 +2068,13 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         for (let s2 = 5; s2 < L - 5; s2 += 13) for (const sd of [-1, 1]) {
           const px = ax + ((bx - ax) * s2) / L + nx * off * sd, pz = az + ((bz - az) * s2) / L + nz * off * sd, u = r();
           if (u > 0.8 || Math.hypot(px, pz) > R || !pip(px, pz, ring) || !keep(px, pz) || mappedNear(px, pz)) continue;
-          cand.push([Math.hypot(px, pz), px, pz, MIX.avenue]);
+          cand.push([Math.hypot(px, pz) * (0.7 + 0.6 * r()), px, pz, MIX.avenue]);
         }
       }
     });
   }
   cand.sort((p, q) => p[0] - q[0]);
-  for (const [, px, pz, mix, dense] of cand) { const t = mkTree(px, pz, pick(mix), 0); if (!take(dense ? thinner(t) : t)) break; }
+  for (const [, px, pz, mix, dense] of cand) { const t = mkTree(px, pz, pick(mix), 0); if (!take(dense ? thinner(t) : t) && trees.length >= maxTrees) break; }
   yield;
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
   const LEAF = [null, ['#5d7438', '#667c3c', '#55692f', '#71823f', '#5f7034'], ['#4f6b35', '#46602f', '#55703a', '#3f5a2c', '#4b6532'],
@@ -2113,7 +2121,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     m4.compose(pos.set(x, 0, z), q0, scl.set(f === 1 ? 0.6 : f === 4 ? 0.32 : 0.45, Math.max(1, bot + cr * 0.15), f === 1 ? 0.6 : f === 4 ? 0.32 : 0.45));
     trunk.push([m4.clone(), new THREE.Color(BARK[f]).multiplyScalar(0.9 + r() * 0.2)]);
   });
-  group.userData.trees = { n: trees.length, lobes: lobesN, forms: [1, 2, 3, 4, 5].map((k) => trees.filter((t) => t[4] === k).length).join('/') };
+  group.userData.trees = { n: trees.length, lobes: lobesN + ', cost ' + Math.round(costN), forms: [1, 2, 3, 4, 5].map((k) => trees.filter((t) => t[4] === k).length).join('/') };
   // trunks: three-sided and open at both ends (under the canopy and on the ground): 6 triangles, not 10
   const bx2 = new THREE.BufferGeometry();
   {
