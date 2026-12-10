@@ -18,7 +18,7 @@ import { buildUCL, tickLibrary } from './ucl';
 import { buildSouthKenGen, RIVER_GLSL } from './southken';
 import { buildImperial, IMPERIAL_KEYS } from './imperial';
 import { buildCityWorldGen } from './cityworld';
-import { RIVER_R } from './city';
+import { RIVER_R, tileView } from './city';
 import { buildQMUL, QMUL_KEYS, QMUL_STRIKE, QMUL_SHADOW, QMUL_KEEP } from './qmul';
 import { buildLSE, LSE_KEYS, LSE_STRIKE, LSE_SHADOW, LSE_KEEP } from './lse';
 import { buildKCL, KCL_KEYS, KCL_STRIKE, KCL_SHADOW, KCL_KEEP } from './kcl';
@@ -136,6 +136,8 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false; // the sun and the city don't move: render shadows only when the stage changes
+  // the city's tiled instances draw only the cells in view, but every casting cell when the shadow map is redrawn
+  tileView.shadowPending = () => renderer.shadowMap.needsUpdate;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 1, 60000);
