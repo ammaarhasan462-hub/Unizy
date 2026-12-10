@@ -1,5 +1,5 @@
 status: success
-sha: 572b82df229a996b784f8cbaab22ea1ae953285d
+sha: f24f1d2a7b6420eedc9e1387a0d44d597928b6b3
 --- build
 
 > unizy-landing@1.0.0 build
@@ -52,4 +52,4 @@ unizy-landing@1.0.0 /home/runner/work/Unizy/Unizy/web
 
 --- install
 
-added 116 packages in 11s
+added 116 packages in 10s
