@@ -29,9 +29,9 @@
   "4": 14,
   "6": 782
  },
- "shop_points": 5035,
+ "shop_points": 5036,
  "shopfronts": [
-  2300,
+  2301,
   1576,
   498,
   387,
@@ -67,6 +67,11 @@
   0
  ],
  "lock_gates": 2,
+ "bus_stops": [
+  128,
+  92
+ ],
+ "signals": 436,
  "canal_runs": [
   50,
   13632
@@ -103,7 +108,7 @@
    2634.4
   ]
  },
- "bytes": 2755947,
+ "bytes": 2762487,
  "wilkins": {
   "x": [
    -71.1,
@@ -140,8 +145,8 @@
   },
   "Russell Square": {
    "x": [
-    -661,
-    -430
+    -667,
+    -377
    ],
    "z": [
     261,
@@ -160,18 +165,18 @@
   },
   "British Museum": {
    "x": [
-    -757,
+    -890,
     -757
    ],
    "z": [
     250,
-    250
+    400
    ]
   },
   "Euston Road": {
    "x": [
     104,
-    356
+    468
    ],
    "z": [
     -461,
@@ -258,6 +263,11 @@
   0
  ],
  "lock_gates": 0,
+ "bus_stops": [
+  101,
+  79
+ ],
+ "signals": 158,
  "canal_runs": [
   26,
   10814
@@ -299,7 +309,7 @@
    6692.8
   ]
  },
- "bytes": 2333816,
+ "bytes": 2336945,
  "anchor": [
   "Queen's Tower",
   51.498354,
@@ -310,11 +320,11 @@
   "Exhibition Road": {
    "x": [
     -425,
-    377
+    380
    ],
    "z": [
     161,
-    248
+    249
    ]
   },
   "Queen's Gate": {
@@ -323,14 +333,14 @@
     374
    ],
    "z": [
-    -246,
+    -299,
     -82
    ]
   },
   "Prince Consort Road": {
    "x": [
     141,
-    191
+    241
    ],
    "z": [
     -215,
@@ -370,11 +380,11 @@
   "Royal Albert Hall": {
    "x": [
     245,
-    347
+    365
    ],
    "z": [
-    -82,
-    11
+    -150,
+    35
    ]
   },
   "Natural History Museum": {
@@ -418,8 +428,8 @@
   "stucco": 135,
   "shed": 507
  },
- "roads": 12668,
- "areas": 4346,
+ "roads": 12669,
+ "areas": 4347,
  "rails": 287,
  "trees": 2485,
  "tree_forms": {
@@ -429,10 +439,10 @@
   "5": 3,
   "6": 330
  },
- "shop_points": 1125,
+ "shop_points": 1124,
  "shopfronts": [
   626,
-  314,
+  315,
   111,
   127,
   39
@@ -467,6 +477,11 @@
   16
  ],
  "lock_gates": 16,
+ "bus_stops": [
+  119,
+  107
+ ],
+ "signals": 151,
  "canal_runs": [
   79,
   20072
@@ -506,7 +521,7 @@
    -2743.8
   ]
  },
- "bytes": 2484247,
+ "bytes": 2488317,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -528,24 +543,24 @@
 }
 {
  "site": "lse",
- "buildings": 13556,
+ "buildings": 13574,
  "heights": {
-  "h": 1988,
-  "lv": 6826,
+  "h": 2004,
+  "lv": 6829,
   "guess": 221,
-  "lidar": 4521
+  "lidar": 4520
  },
  "styles": {
   "church": 156,
-  "glass": 993,
-  "concrete": 1076,
-  "stock": 7112,
+  "glass": 996,
+  "concrete": 1079,
+  "stock": 7121,
   "stone": 1342,
   "redbrick": 1377,
-  "stucco": 1102,
-  "shed": 398
+  "stucco": 1104,
+  "shed": 399
  },
- "roads": 22430,
+ "roads": 22431,
  "areas": 2123,
  "rails": 371,
  "trees": 6276,
@@ -558,31 +573,31 @@
   "5": 3,
   "6": 831
  },
- "shop_points": 4986,
+ "shop_points": 4987,
  "shopfronts": [
-  1683,
-  1608,
+  1684,
+  1609,
   595,
-  411,
+  405,
   204
  ],
  "eras": [
-  4014,
-  6291,
-  1588,
-  790,
+  4017,
+  6303,
+  1589,
+  792,
   873
  ],
  "era_by": {
-  "own": 1216,
-  "street": 2735,
+  "own": 1228,
+  "street": 2738,
   "neighbours": 456,
   "type": 7421
  },
  "fronts": [
-  4797,
-  403,
-  3297
+  4799,
+  404,
+  3295
  ],
  "shopfront_fill": 466,
  "skyline": 1487,
@@ -596,6 +611,11 @@
   0
  ],
  "lock_gates": 0,
+ "bus_stops": [
+  195,
+  130
+ ],
+ "signals": 481,
  "canal_runs": [
   60,
   13589
@@ -633,7 +653,7 @@
    2509.8
   ]
  },
- "bytes": 3103342,
+ "bytes": 3112804,
  "anchor": [
   "Old Building",
   51.51432,
@@ -715,61 +735,61 @@
 }
 {
  "site": "kcl",
- "buildings": 13437,
+ "buildings": 13455,
  "heights": {
-  "h": 2318,
-  "lv": 6292,
+  "h": 2334,
+  "lv": 6295,
   "guess": 223,
-  "lidar": 4604
+  "lidar": 4603
  },
  "styles": {
   "church": 283,
-  "glass": 1067,
-  "concrete": 1120,
-  "stock": 6629,
-  "stucco": 1134,
+  "glass": 1070,
+  "concrete": 1123,
+  "stock": 6638,
+  "stucco": 1136,
   "redbrick": 1359,
   "stone": 1451,
-  "shed": 394
+  "shed": 395
  },
- "roads": 21343,
+ "roads": 21344,
  "areas": 1972,
  "rails": 430,
  "trees": 6490,
  "tree_forms": {
-  "0": 4516,
-  "1": 298,
+  "0": 4515,
+  "1": 299,
   "2": 317,
   "3": 336,
   "4": 238,
   "5": 4,
   "6": 781
  },
- "shop_points": 4986,
+ "shop_points": 4987,
  "shopfronts": [
-  1576,
-  1556,
+  1577,
+  1557,
   575,
-  390,
+  384,
   202
  ],
  "eras": [
-  4251,
-  5885,
-  1540,
-  862,
+  4254,
+  5897,
+  1541,
+  864,
   899
  ],
  "era_by": {
-  "own": 1318,
-  "street": 2542,
+  "own": 1330,
+  "street": 2545,
   "neighbours": 548,
   "type": 7086
  },
  "fronts": [
-  4362,
-  354,
-  3109
+  4364,
+  355,
+  3107
  ],
  "shopfront_fill": 444,
  "skyline": 1444,
@@ -783,6 +803,11 @@
   0
  ],
  "lock_gates": 0,
+ "bus_stops": [
+  202,
+  127
+ ],
+ "signals": 520,
  "canal_runs": [
   59,
   13550
@@ -820,7 +845,7 @@
    2476.0
   ]
  },
- "bytes": 3044089,
+ "bytes": 3053990,
  "anchor": [
   "King's Building",
   51.51153,
