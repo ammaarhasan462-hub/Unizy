@@ -154,6 +154,8 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     const M = at(x, 0, z, ang, len, K.h, K.w);
     (k === 'bus' ? busB : carB).push([M, c]);
     (k === 'bus' ? busG : carG).push([M, new THREE.Color(k === 'bus' ? '#4a4c50' : '#3a3d42')]);
+    // a cab for hire shows its amber TAXI sign
+    if (k === 'cab' && lights && R() < 0.6) warmGlow.push([at(x + dx * len * 0.08, K.h + 0.06, z + dz * len * 0.08, ang, 0.14, 0.06, 0.32), null]);
     if (lights) {
       const hy = k === 'bus' ? 0.75 : 0.62;
       warmGlow.push([at(x + dx * (len / 2 + 0.02), hy, z + dz * (len / 2 + 0.02), ang, 0.05, 0.09, K.w * 0.42), null]);
@@ -251,9 +253,15 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
   // ---------------------------------------------------------------- the families
   const car = carGeos(), bus = busGeos(), sh = shelterGeos();
   const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
-  const oct = new THREE.OctahedronGeometry(1, 0);
+  // an octahedron on its 6 corners (the glows are unlit: no normals)
+  const oct = new THREE.BufferGeometry();
+  oct.setAttribute('position', new THREE.Float32BufferAttribute([1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1], 3));
+  oct.setIndex([0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 4, 2, 1, 3, 4, 1, 5, 3, 1, 2, 5]);
+  oct.computeBoundingSphere();
   const paint = plainMaterial({ roughness: 0.42, metalness: 0.2 }, 'city-veh');
   const glass = plainMaterial({ roughness: 0.08, metalness: 0.1 }, 'city-vglass');
+  // the buses run lit at dawn: their decks glow through the glass
+  const busGlass = plainMaterial({ roughness: 0.1, metalness: 0.1, emissive: '#ffd9a6', emissiveIntensity: 0.55 }, 'city-vglass');
   const iron = plainMaterial({ roughness: 0.55, metalness: 0.3, color: '#26292b' }, 'city-lamp');
   const steel = plainMaterial({ roughness: 0.5, metalness: 0.4, color: '#7a7e82' }, 'city-column');
   // (the lamp heads from 450 m, the columns from 300 m: under a pixel wide there; vehicles drawn out to 900 m)
@@ -262,7 +270,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     { key: 'heritage', geo: heritageGeo(), mat: iron, list: heritage, far: 320 },
     { key: 'column', geo: columnGeo(), mat: steel, list: column, far: 420 },
     { key: 'bus', geo: bus.body, mat: paint, list: busB, far: VF },
-    { key: 'busglass', geo: bus.glass, mat: glass, list: busG, far: VF },
+    { key: 'busglass', geo: bus.glass, mat: busGlass, list: busG, far: VF },
     { key: 'car', geo: car.body, mat: paint, list: carB, far: VF * 0.8 },
     { key: 'carglass', geo: car.glass, mat: glass, list: carG, far: VF * 0.8 },
     { key: 'shelter', geo: sh.frame, mat: steel, list: shelters, far: 450 },
