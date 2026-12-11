@@ -2086,7 +2086,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
           vec3 c = vec3(1.7, 1.55, 1.35) * d1 * l1 * 3.0 + vec3(1.9, 0.12, 0.06) * d2 * l2 * 2.4;
           c *= smoothstep(7000.0, 1200.0, length(vW - uCam));
           // from low down the streets near the campus have their vehicles (street.js): the streaks fade out there
-          c *= 1.0 - smoothstep(230.0, 120.0, uCam.y) * smoothstep(1000.0, 700.0, length(vW.xz));
+          c *= 1.0 - smoothstep(180.0, 100.0, uCam.y) * smoothstep(1000.0, 700.0, length(vW.xz));
           gl_FragColor = vec4(c, 1.0);
         }`;
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: TV, fragmentShader: TF, uniforms: trafficU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));

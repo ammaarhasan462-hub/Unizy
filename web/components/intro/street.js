@@ -261,7 +261,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
   const paint = plainMaterial({ roughness: 0.42, metalness: 0.2 }, 'city-veh');
   const glass = plainMaterial({ roughness: 0.08, metalness: 0.1 }, 'city-vglass');
   // the buses run lit at dawn: their decks glow through the glass
-  const busGlass = plainMaterial({ roughness: 0.1, metalness: 0.1, emissive: '#ffd9a6', emissiveIntensity: 0.55 }, 'city-vglass');
+  const busGlass = plainMaterial({ roughness: 0.1, metalness: 0.1, emissive: '#ffcf96', emissiveIntensity: 0.3 }, 'city-vglass');
   const iron = plainMaterial({ roughness: 0.55, metalness: 0.3, color: '#26292b' }, 'city-lamp');
   const steel = plainMaterial({ roughness: 0.5, metalness: 0.4, color: '#7a7e82' }, 'city-column');
   // (the lamp heads from 450 m, the columns from 300 m: under a pixel wide there; vehicles drawn out to 900 m)
