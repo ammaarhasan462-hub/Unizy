@@ -8,6 +8,11 @@ import { atmo } from './atmo';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex, leafMaterial, plainMaterial, rng, runGen, treeGeometry, treeLevels, baseBox, groundBox } from './materials';
 import { buildBridges } from './bridges';
+import { streetScene } from './street';
+
+// set by the engine: shadowPending() is true when the sun's shadow map is redrawn at the next render (the tiled
+// instances then give their casting levels every cell in range, in view or not)
+export const tileView = { shadowPending: null };
 
 const V = 4;
 export const RIVER_R = 12000; // metres: the river mask (for the cloud shader and the outer city) spans +-RIVER_R
@@ -1515,62 +1520,177 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     if (T1.roofs.i.length) add(T1.roofs.geo(false), roofMat, roofMat, FAR_ROOF);
     yield;
   }
-  // instanced pieces (trees, chimneys) are tiled the same way
-  // farGeo: a lighter shape drawn instead once the camera is more than farAt metres from the tile (a THREE.LOD per tile);
-  // 'none': nothing drawn from there
-  // farGeo: a cheaper geometry from farAt metres; thin: from thin.at metres, only every thin.keep-th instance, grown by
-  // thin.grow (tree canopies: a far tree's lobes merge into a couple of pixels, so half of them, larger, read the same)
-  // more: further levels, each { geo, at } with either thin's keep and grow, or its own list (tiled the same way: a far
-  // tree's single blob in place of its lobes)
-  const inst = (geo, mat, list, cast = true, farGeo = null, farAt = 650, thin = null, more = null) => {
-    if (!list.length) return null;
-    const pos = new THREE.Vector3();
-    const tiled = (l) => { const m = new Map(); l.forEach((it) => { pos.setFromMatrixPosition(it[0]); const k = tileOf(pos.x, pos.z); if (!m.has(k)) m.set(k, []); m.get(k).push(it); }); return m; };
-    const by = tiled(list), alt = (more || []).map((m) => (m.list ? tiled(m.list) : null));
-    by.forEach((items, k) => {
-      const [tx, tz] = tileC(k);
-      // levels drawing every item (the full list) share one set of instance matrices and colours: one upload
-      let full = null;
-      const mk = (g, off, sub = null, own = null) => {
-        const its = own || (sub ? items.filter((_, i) => i % sub.keep === 0).map(([mm, c]) => [mm.clone().scale(new THREE.Vector3(sub.grow, sub.grow, sub.grow)), c]) : items);
-        let im;
-        if (!own && !sub && full) {
-          im = new THREE.InstancedMesh(g, mat, 0);
-          im.count = its.length; im.instanceMatrix = full.instanceMatrix; im.instanceColor = full.instanceColor;
-        } else {
-          im = new THREE.InstancedMesh(g, mat, its.length);
-          its.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); if (c) im.setColorAt(i, c); });
-          im.instanceMatrix.needsUpdate = true;
-          if (im.instanceColor) im.instanceColor.needsUpdate = true;
-          if (!own && !sub) full = im;
+  // instanced pieces (trees, chimneys, lamp columns, the street's vehicles), tiled by distance.
+  // Each 400 m tile (unit) picks a level of detail by its centre's distance from the camera, as a THREE.LOD per tile did
+  // (the farthest level whose distance the camera is beyond). But every tile's instances at one level are drawn by one
+  // InstancedMesh (two: the tiles near the campus cast shadows, the rest do not): before each render, the instances of
+  // the 200 m cells in view at each level are copied together into that level's buffer, only when that set of cells has
+  // changed. So a draw call a level, not one a tile and level, and the cells cull four times finer than the tiles did.
+  // When the sun's shadow map is about to be redrawn (tileView.shadowPending), the casting levels take every cell in
+  // range, in view or not, so the shadows of trees behind the camera are not lost.
+  // farGeo: a cheaper geometry from farAt metres; 'none': nothing drawn from there. thin: from thin.at metres, only
+  // every thin.keep-th instance, grown by thin.grow (a far tree's lobes merge into a couple of pixels, so half of them,
+  // larger, read the same). more: further levels, each { geo, at } with either thin's keep and grow, or its own list
+  // (tiled the same way: a far tree's single blob in place of its lobes). unit: the size of the units that pick a level
+  // (400, the tiles; 200 for small things, whose levels are picked cell by cell)
+  const CELL = 200;
+  const fams = [];
+  let instHolder = null, stamp = 0;
+  const camL = new THREE.Vector3(), pmL = new THREE.Matrix4(), fruL = new THREE.Frustum();
+  const instUpdate = (camera) => {
+    stamp++;
+    instHolder.userData.cam = camera;
+    camL.setFromMatrixPosition(camera.matrixWorld);
+    instHolder.worldToLocal(camL);
+    pmL.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(instHolder.matrixWorld);
+    fruL.setFromProjectionMatrix(pmL);
+    const allCast = !!(tileView.shadowPending && tileView.shadowPending());
+    const zoom = camera.zoom || 1;
+    fams.forEach((f) => {
+      // each unit's level: the farthest whose distance the camera is beyond
+      f.units.forEach((u) => {
+        const d = Math.hypot(camL.x - u.x, camL.y, camL.z - u.z) / zoom;
+        let i = 0;
+        while (i + 1 < u.at.length && d >= u.at[i + 1]) i++;
+        u.lv = u.spec[i];
+      });
+      f.buckets.forEach((b) => {
+        let n = 0, ni = 0, same = true;
+        const all = allCast && b.cast;
+        for (let j = 0; j < b.cells.length; j++) {
+          const c = b.cells[j];
+          if (c.unit.lv !== b.spec) continue;
+          if (!all && !fruL.intersectsSphere(c.sph)) continue;
+          if (same && (n >= b.nPrev || b.prev[n] !== j)) same = false;
+          b.sel[n++] = j; ni += c.n;
         }
-        if (off) im.position.set(-tx, 0, -tz);
-        im.computeBoundingSphere();
-        im.castShadow = cast && near(k); im.receiveShadow = true;
-        return im;
-      };
-      if (!farGeo) { group.add(mk(geo, false)); return; }
-      const lod = new THREE.LOD();
-      lod.position.set(tx, 0, tz);
-      lod.addLevel(mk(geo, true), 0);
-      lod.addLevel(farGeo === 'none' ? new THREE.Object3D() : mk(farGeo, true), farAt);
-      // (render_intro.py counts a level drawn on vertices an earlier level already has as a copy: lodCopy)
-      const base = (geo.userData && geo.userData.sharesWith) || geo;
-      const shares = (gg) => gg && gg.userData && gg.userData.sharesWith === base;
-      if (shares(farGeo)) lod.levels[1].object.userData.lodCopy = true;
-      if (thin && farGeo !== 'none' && items.length >= thin.keep) { const t = mk(farGeo, true, thin); t.userData.lodCopy = true; lod.addLevel(t, thin.at); }
-      const used = new Set([geo, farGeo]);
+        // (visible every time: the engine's upload pass shows and hides every part round its warm-up render)
+        if (same && n === b.nPrev) { b.mesh.visible = b.mesh.count > 0; return; }
+        b.prev.set(b.sel.subarray(0, n)); b.nPrev = n;
+        const im = b.mesh, M = im.instanceMatrix, C = im.instanceColor;
+        let o = 0;
+        for (let k = 0; k < n; k++) {
+          const c = b.cells[b.sel[k]];
+          M.array.set(b.srcM.subarray(c.s * 16, (c.s + c.n) * 16), o * 16);
+          if (C) C.array.set(b.srcC.subarray(c.s * 3, (c.s + c.n) * 3), o * 3);
+          o += c.n;
+        }
+        im.count = ni;
+        im.visible = ni > 0;
+        if (ni) {
+          M.clearUpdateRanges(); M.addUpdateRange(0, ni * 16); M.needsUpdate = true;
+          if (C) { C.clearUpdateRanges(); C.addUpdateRange(0, ni * 3); C.needsUpdate = true; }
+        }
+      });
+    });
+  };
+  const inst = (geo, mat, list, cast = true, farGeo = null, farAt = 650, thin = null, more = null, unit = TILE) => {
+    if (!list.length) return null;
+    if (!instHolder) {
+      // the renderer calls a LOD's update(camera) for every render before it looks at the LOD's children (the levels)
+      instHolder = new THREE.LOD();
+      instHolder.update = instUpdate;
+      // (for render_intro.py's checks: the families, and the camera of the last render)
+      instHolder.userData.fams = fams;
+      group.add(instHolder);
+    }
+    const pos = new THREE.Vector3(), sc = new THREE.Vector3(), qq = new THREE.Quaternion();
+    const uOf = (x, z) => Math.floor((x + H) / unit) * 1000 + Math.floor((z + H) / unit);
+    const uC = (k) => [Math.floor(k / 1000) * unit - H + unit / 2, (k % 1000) * unit - H + unit / 2];
+    const cOf = (x, z) => Math.floor((x + H) / CELL) * 1000 + Math.floor((z + H) / CELL);
+    const tiled = (l) => { const m = new Map(); l.forEach((it) => { pos.setFromMatrixPosition(it[0]); const k = uOf(pos.x, pos.z); if (!m.has(k)) m.set(k, []); m.get(k).push(it); }); return m; };
+    const by = tiled(list), alt = (more || []).map((m) => (m.list ? tiled(m.list) : null));
+    // the levels (specs): 0 geo, 1 farGeo ('none': nothing), 2 thin, then more; each spec a bucket per cast
+    const specs = [{ geo }];
+    if (farGeo) specs.push(farGeo === 'none' ? null : { geo: farGeo });
+    const thinS = thin && farGeo && farGeo !== 'none' ? specs.push({ geo: farGeo, sub: thin }) - 1 : -1;
+    const moreS = (more || []).map((m) => specs.push({ geo: m.geo, m }) - 1);
+    // (render_intro.py counts a level drawn on vertices an earlier level already has as a copy: lodCopy)
+    const base = (geo.userData && geo.userData.sharesWith) || geo;
+    const shares = (gg) => gg && gg.userData && gg.userData.sharesWith === base;
+    const fam = { units: [], buckets: [] };
+    const bucket = new Map();
+    const put = (si, castB, unitO, its) => {
+      const key = si * 2 + (castB ? 1 : 0);
+      if (!bucket.has(key)) bucket.set(key, { spec: si, cast: castB, cells: new Map(), n: 0, col: false });
+      const b = bucket.get(key);
+      its.forEach((it) => {
+        pos.setFromMatrixPosition(it[0]);
+        const ck = cOf(pos.x, pos.z);
+        if (!b.cells.has(ck)) b.cells.set(ck, { unit: unitO, its: [] });
+        b.cells.get(ck).its.push(it);
+        if (it[1]) b.col = true;
+        b.n++;
+      });
+    };
+    by.forEach((items, k) => {
+      const [ux, uz] = uC(k);
+      const castB = cast && near(tileOf(ux, uz));
+      const u = { x: ux, z: uz, at: [0], spec: [0], lv: -1 };
+      put(0, castB, u, items);
+      if (farGeo) {
+        u.at.push(farAt); u.spec.push(farGeo === 'none' ? -1 : 1);
+        if (farGeo !== 'none') put(1, castB, u, items);
+      }
+      if (thinS >= 0 && items.length >= thin.keep) {
+        u.at.push(thin.at); u.spec.push(thinS);
+        put(thinS, castB, u, items.filter((_, i) => i % thin.keep === 0).map(([mm, c]) => [mm.clone().scale(sc.set(thin.grow, thin.grow, thin.grow)), c]));
+      }
       (more || []).forEach((m, j) => {
         const own = alt[j] ? alt[j].get(k) : null;
         if (alt[j] && !own) return;
         if (!own && items.length < m.keep) return;
-        const t = mk(m.geo, true, own || (m.keep === 1 && m.grow === 1) ? null : m, own);
-        if (!own && (used.has(m.geo) || shares(m.geo))) t.userData.lodCopy = true;
-        used.add(m.geo);
-        lod.addLevel(t, m.at);
+        u.at.push(m.at); u.spec.push(moreS[j]);
+        const its = own || (m.keep === 1 && m.grow === 1 ? items : items.filter((_, i) => i % m.keep === 0).map(([mm, c]) => [mm.clone().scale(sc.set(m.grow, m.grow, m.grow)), c]));
+        put(moreS[j], castB, u, its);
       });
-      group.add(lod);
+      // (THREE.LOD sorts its levels by distance)
+      const ord = u.at.map((_, i) => i).sort((p, q) => u.at[p] - u.at[q]);
+      u.at = ord.map((i) => u.at[i]); u.spec = ord.map((i) => u.spec[i]);
+      fam.units.push(u);
     });
+    // which levels draw on vertices an earlier level already counts (as the per-tile LODs flagged them)
+    const copy = specs.map(() => false), used = new Set([geo]);
+    if (farGeo && farGeo !== 'none') { copy[1] = shares(farGeo); used.add(farGeo); }
+    if (thinS >= 0) copy[thinS] = true;
+    (more || []).forEach((m, j) => { if (!m.list && (used.has(m.geo) || shares(m.geo))) copy[moreS[j]] = true; used.add(m.geo); });
+    // pack each bucket by cell, with a bounding sphere a cell
+    bucket.forEach((b) => {
+      const g = specs[b.spec].geo;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const gs = g.boundingSphere;
+      const srcM = new Float32Array(b.n * 16), srcC = b.col ? new Float32Array(b.n * 3) : null;
+      const cells = [];
+      let s = 0;
+      b.cells.forEach((c) => {
+        const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+        let rad = 0;
+        c.its.forEach(([mm, cl], i) => {
+          mm.toArray(srcM, (s + i) * 16);
+          if (srcC) { if (cl) cl.toArray(srcC, (s + i) * 3); else srcC.fill(1, (s + i) * 3, (s + i) * 3 + 3); }
+          mm.decompose(pos, qq, sc);
+          pos.add(gs.center.clone().multiply(sc).applyQuaternion(qq));
+          lo.min(pos); hi.max(pos);
+          rad = Math.max(rad, gs.radius * Math.max(sc.x, sc.y, sc.z));
+        });
+        const sph = new THREE.Sphere(lo.clone().add(hi).multiplyScalar(0.5), lo.distanceTo(hi) / 2 + rad);
+        cells.push({ unit: c.unit, s, n: c.its.length, sph });
+        s += c.its.length;
+      });
+      const im = new THREE.InstancedMesh(g, mat, b.n);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (srcC) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.n * 3), 3); im.instanceColor.setUsage(THREE.DynamicDrawUsage); }
+      im.count = 0; im.visible = false;
+      im.frustumCulled = false;
+      im.castShadow = b.cast; im.receiveShadow = true;
+      // for render_intro.py: every instance this level can draw (its vertices), and its level (TRIS=1)
+      im.userData.instTotal = b.n;
+      im.userData.lodLevel = b.spec;
+      if (copy[b.spec]) im.userData.lodCopy = true;
+      instHolder.add(im);
+      fam.buckets.push({ spec: b.spec, cast: b.cast, cells, srcM, srcC, mesh: im, sel: new Int32Array(cells.length), prev: new Int32Array(cells.length), nPrev: -1 });
+    });
+    fams.push(fam);
     return true;
   };
   if (rail.i.length) {
@@ -1627,7 +1747,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const toPx = (x, z) => [(x + H) * k, (z + H) * k];
   const poly = (ctx, rings) => { ctx.beginPath(); rings.forEach((rr) => rr.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); })); ctx.closePath(); };
   const line = (ctx, pts) => { ctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); };
-  const roads = data.r.map(([cls, w, br, f]) => ({ cls, w, br, pts: dec(f) }));
+  const roads = data.r.map(([cls, w, br, f, ow]) => ({ cls, w, br, ow: !!ow, pts: dec(f) }));
   const areas = data.a.map(([kind, of, ...hf]) => ({ kind, rings: [dec(of), ...hf.map(dec)] }));
   const AC = ['#2c3f46', '#6f8c47', '#5f8a45', '#3f5a2c', '#3e4043', '#6d665c', '#b3ac9e'];
   const mapTex = canvasTex(S, S, () => {});
@@ -1691,6 +1811,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   yield;
   const ES = mobile ? 1024 : 2048;
   const ek = ES / (2 * H);
+  // the lamps painted on the ground, kept for their columns (street.js): x, z, on a main road, towards the road
+  const lampPts = [];
   const emTex = canvasTex(ES, ES, () => {});
   {
     const ctx = emTex.image.getContext('2d');
@@ -1702,6 +1824,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       ctx.fillStyle = g; ctx.fillRect(px - rr, pz - rr, rr * 2, rr * 2);
     };
     const warm = '255,214,168', led = '235,240,255';
+    lampPts.length = 0;
     // shop windows (about half are open at dawn)
     shopGlow.forEach(([x, z, food]) => { if (keep(x, z) && r() < (food ? 0.75 : 0.5)) lamp(x, z, 4.5, food ? 0.4 : 0.32, food ? '255,190,130' : '255,226,190'); });
     yield;
@@ -1719,7 +1842,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         while (acc < L) {
           const t = acc / L, off = (rd.w / 2 + 1.5) * side;
           const x = x0 + (x1 - x0) * t + nx * off, z = z0 + (z1 - z0) * t + nz * off;
-          if (keep(x, z)) lamp(x, z, major ? 10 : 7, major ? 0.55 : 0.42, major ? led : warm);
+          if (keep(x, z)) { lamp(x, z, major ? 10 : 7, major ? 0.55 : 0.42, major ? led : warm); lampPts.push([x, z, major, -nx * side, -nz * side]); }
           side = -side; acc += step / 2;
         }
         acc -= L;
@@ -1962,6 +2085,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
           float d2 = exp(-pow((fract(s2) - 0.5) * 26.0, 2.0)) * step(0.5, th(floor(s2) * 1.3));
           vec3 c = vec3(1.7, 1.55, 1.35) * d1 * l1 * 3.0 + vec3(1.9, 0.12, 0.06) * d2 * l2 * 2.4;
           c *= smoothstep(7000.0, 1200.0, length(vW - uCam));
+          // from low down the streets near the campus have their vehicles (street.js): the streaks fade out there
+          c *= 1.0 - smoothstep(180.0, 100.0, uCam.y) * smoothstep(1000.0, 700.0, length(vW.xz));
           gl_FragColor = vec4(c, 1.0);
         }`;
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: TV, fragmentShader: TF, uniforms: trafficU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -2144,6 +2269,17 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
+
+  yield;
+  // ---------------------------------------------------------------- the street: lamp columns, the traffic, bus stops
+  // (street.js: its own random stream, so nothing else moves). Each family by 200 m cell, none beyond its distance
+  try {
+    const st = streetScene({ roads, lamps: lampPts, keep, mobile, seed: site.length * 131 + 7,
+      stops: (data.bs || []).reduce((o, v, i, a) => (i % 3 === 0 ? [...o, [a[i] / 10, a[i + 1] / 10, a[i + 2]]] : o), []),
+      signals: (data.tl || []).reduce((o, v, i, a) => (i % 2 === 0 ? [...o, [a[i] / 10, a[i + 1] / 10]] : o), []) });
+    st.fams.forEach((f) => inst(f.geo, f.mat, f.list, f.cast, 'none', f.far, null, null, CELL));
+    group.userData.street = st.log;
+  } catch (e) { console.error(e); }
 
   yield;
   // ---------------------------------------------------------------- the real skyline beyond the map

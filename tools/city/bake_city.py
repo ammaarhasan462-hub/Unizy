@@ -31,6 +31,11 @@ SITES = {
     'kcl': {'centre': (51.51153, -0.11606), 'anchor': ["King's Building"], 'keep_out': [], 'raw': 'lse'},
 }
 RAW_OF = lambda site: SITES.get(site, {}).get('raw', site)
+# street furniture from the map's nodes (city.js): bus stops (bs: x, z, flags 1 shelter, 2 lit) and traffic signals (tl:
+# x, z), within STREET_R of the origin, where the street scene is drawn (vehicles queue back from the signals, buses
+# wait at the stops)
+STREET_NODES = ('bus_stop', 'traffic_signals')
+STREET_R = 1300.0
 
 
 def load(name):
@@ -39,11 +44,11 @@ def load(name):
     if os.path.exists(p):
         with gzip.open(p) as f:
             els = json.load(f)['elements']
-        # the Overpass snapshot has no shop nodes: take those from the monthly extract
+        # the Overpass snapshot has no shop nodes, bus stops or traffic signals: take those from the monthly extract
         if os.path.exists(os.path.join(RAW, f'{name}.geojsonseq.gz')):
             have = {(round(e['lat'], 6), round(e['lon'], 6)) for e in els if e['type'] == 'node'}
             for e in load_seq(name):
-                if e['type'] == 'node' and shop_kind(e['tags']) is not None and (round(e['lat'], 6), round(e['lon'], 6)) not in have:
+                if e['type'] == 'node' and (shop_kind(e['tags']) is not None or e['tags'].get('highway') in STREET_NODES) and (round(e['lat'], 6), round(e['lon'], 6)) not in have:
                     els.append(e)
         return els
     return load_seq(name)
@@ -1508,6 +1513,7 @@ def bake(site):
     roads, areas, rails, trees = [], [], [], []
     tree_kind = []  # one TREE_FORM code a tree (ts)
     road_segs, shop_pts, named_segs = [], [], []
+    stop_pts, sig_pts = [], []
     lim = DETAIL + 200
 
     def clip_line(pts):
@@ -1556,6 +1562,16 @@ def bake(site):
             if ps:
                 shop_pts.append((sum(p[0] for p in ps) / len(ps), sum(p[1] for p in ps) / len(ps), sk))
         if el['type'] == 'node':
+            hwn = t.get('highway')
+            if hwn in STREET_NODES or (t.get('public_transport') == 'platform' and t.get('bus') == 'yes' and hwn is None):
+                x, z = fr(el['lat'], el['lon'])
+                if math.hypot(x, z) < STREET_R and not kept_out(x, z, 2) and t.get('disused') != 'yes' and t.get('physically_present') != 'no':
+                    if hwn == 'traffic_signals':
+                        sig_pts.append((q(x), q(z)))
+                    else:
+                        lit = t.get('lit') == 'yes'
+                        stop_pts.append((q(x), q(z), (1 if t.get('shelter') == 'yes' else 0) | (2 if lit else 0)))
+                continue
             if t.get('natural') == 'tree':
                 x, z = fr(el['lat'], el['lon'])
                 if max(abs(x), abs(z)) < DETAIL and not kept_out(x, z, 2):
@@ -1595,7 +1611,11 @@ def bake(site):
                 road_segs.append((CLS.get(hw.replace('_link', ''), 2), w, seg))
                 if t.get('name') and CLS.get(hw.replace('_link', ''), 2) <= 2:
                     named_segs.append((t['name'], seg))
-                roads.append([CLS.get(hw.replace('_link', ''), 2), round(w, 1), 1 if t.get('bridge') == 'yes' else 0, flat(seg)])
+                # one-way streets (and roundabouts) carry a fifth element, 1, their points in the direction of travel
+                ow = t.get('oneway', 'yes' if t.get('junction') in ('roundabout', 'circular') else 'no')
+                if ow == '-1':
+                    seg = seg[::-1]
+                roads.append([CLS.get(hw.replace('_link', ''), 2), round(w, 1), 1 if t.get('bridge') == 'yes' else 0, flat(seg)] + ([1] if ow in ('yes', '1', 'true', '-1') else []))
         elif t.get('railway') in ('rail', 'subway', 'light_rail') and t.get('tunnel') != 'yes' and t.get('layer', '0')[:1] != '-':
             for seg in clip_line(ring_pts(el['geometry'], fr)):
                 rails.append(flat(dp(seg, 0.5)))
@@ -1709,18 +1729,26 @@ def bake(site):
     locks = lock_gates(els, fr, site)
     canals = canal_runs(site, fr)
     water = thin_far(water)
+    # bus stops: one a place (a stop mapped as both a bus_stop and a platform node within 6 m counts once; the
+    # coordinates are in tenths of a metre)
+    stops = []
+    for x, z, fl in sorted(set(stop_pts), key=lambda p: (-(p[2] & 1), p[0], p[1])):
+        if all(math.hypot(x - a, z - b) > 60 for a, b, _ in stops):
+            stops.append((x, z, fl))
+    sigs = sorted(set(sig_pts))
     data = {
         'v': 1, 'site': site, 'attribution': '© OpenStreetMap contributors', 'licence': 'ODbL',
         'frame': {'lat0': fr.lat0, 'lon0': fr.lon0, 'rot': fr.rot, 'dx': fr.dx, 'dz': fr.dz},
         'landmarks': landmarks, 'b': out_b, 'e': ''.join(str(e) for e in eras), 'ef': ef, 'r': roads, 'a': areas, 'rl': rails, 't': trees, 'ts': ''.join(tree_kind), 'sf': sf, 'sky': sky, 'river': river,
         'rv': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in water], 'bg': bridges, 'dk': docks,
         'od': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in odocks], 'pr': piers, 'fs': shore, 'lk': locks, 'cn': canals,
+        'bs': [v for p in stops for v in p], 'tl': [v for p in sigs for v in p],
     }
     p = os.path.join(OUT, f'{site}.json')
     with open(p, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
     rep = {'site': site, 'buildings': len(out_b), 'heights': stats, 'styles': style_n, 'roads': len(roads), 'areas': len(areas), 'rails': len(rails),
-           'trees': len(trees) // 3, 'tree_forms': {k: tree_kind.count(k) for k in sorted(set(tree_kind))}, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'lock_gates': len(locks) // 3, 'canal_runs': [len(canals), round(sum(math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]) for c in canals for i in range(1, len(c) - 3, 2)) / 10)], 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
+           'trees': len(trees) // 3, 'tree_forms': {k: tree_kind.count(k) for k in sorted(set(tree_kind))}, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'lock_gates': len(locks) // 3, 'bus_stops': [len(stops), sum(1 for p in stops if p[2] & 1)], 'signals': len(sigs), 'canal_runs': [len(canals), round(sum(math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]) for c in canals for i in range(1, len(c) - 3, 2)) / 10)], 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
     print(json.dumps(rep, indent=1))
     return rep
 

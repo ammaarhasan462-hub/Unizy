@@ -1,7 +1,7 @@
 """Render intro frames from the built site/ with headless Chrome (swiftshader).
 Usage: [UNI=imperial] [SHOTS=dir] [PROGS=1] [TRIS=1] python3 tools/city/render_intro.py desktop|mobile 0.25,0.36,0.56  -> /tmp/shots/in-*.png
 Also prints the lag numbers for each frame (compare before and after; software rendering is slow, so only the change counts):
-  intro starts (s: the clouds, right after the pick), engine up (s: the city built and shown), shader programs, city vertices (a far LOD copy that shares its near mesh's vertices counts once), and per frame: ms between frames, draw calls and triangles per frame, and GPU ms per frame where the GPU has a timer query (not under swiftshader).
+  intro starts (s: the clouds, right after the pick), engine up (s: the city built and shown), shader programs, city vertices (a far LOD copy that shares its near mesh's vertices counts once; a tiled instanced level counts every instance it can draw, userData.instTotal), and per frame: ms between frames, draw calls and triangles per frame, and GPU ms per frame where the GPU has a timer query (not under swiftshader).
 TRIS=1 also lists each frame's triangles and draw calls by material key (and THREE.LOD level, L0 nearest): the 14 with the most
 triangles, then the 8 with the most draw calls among the rest."""
 import http.server, socketserver, threading, sys, time, os
@@ -44,12 +44,14 @@ with sync_playwright() as p:
     pg.evaluate("""(() => { const r = window.__smgIntro.debug.renderer, o = r.render.bind(r); window.__lag = { calls: 0, tris: 0 };
       r.render = (s, c) => { o(s, c); window.__lag.calls += r.info.render.calls; window.__lag.tris += r.info.render.triangles; }; })()""")
     print("lag programs %d, vertices %d (city %d)" % tuple(pg.evaluate("""(() => { const r = window.__smgIntro.debug.renderer; let v = 0, cv = 0;
-      window.__smgIntro.debug.scene.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.userData.lodCopy) { const n = o.geometry.attributes.position.count * (o.isInstancedMesh ? o.count : 1); v += n;
+      window.__smgIntro.debug.scene.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.userData.lodCopy) { const n = o.geometry.attributes.position.count * (o.isInstancedMesh ? (o.userData.instTotal ?? o.count) : 1); v += n;
         const k = o.material && o.material.userData && o.material.userData.key; if (k && String(k).startsWith('city')) cv += n; } });
       return [r.info.programs.length, v, cv]; })()""")))
     print("docks %s" % pg.evaluate("(() => { let n = null; window.__smgIntro.debug.scene.traverse((o) => { if (o.userData && o.userData.docks != null) n = o.userData.docks + ' (' + o.userData.dockLog + ')'; }); return n; })()"))
     # the city's trees: how many, their canopy lobes, and how many of each form (plane/large/small/slender/conifer)
     print("trees %s" % pg.evaluate("(() => { let n = null; window.__smgIntro.debug.scene.traverse((o) => { const t = o.userData && o.userData.trees; if (t) n = t.n + ' (' + t.lobes + ' lobes; forms ' + t.forms + ')'; }); return n; })()"))
+    # the street scene (street.js): lamp columns, vehicles (at the stops, queued at the signals, parked) and bus shelters
+    print("street %s" % pg.evaluate("(() => { let n = null; window.__smgIntro.debug.scene.traverse((o) => { if (o.userData && o.userData.street) n = JSON.stringify(o.userData.street); }); return n; })()"))
     LAG = """() => new Promise((res) => { const ts = []; let calls = 0, tris = 0, n = 0;
       const f = (t) => { ts.push(t); if (n > 0) { calls += window.__lag.calls; tris += window.__lag.tris; } window.__lag.calls = 0; window.__lag.tris = 0; n++;
         if (n < 6) requestAnimationFrame(f); else { const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b);
@@ -71,7 +73,7 @@ with sync_playwright() as p:
       window.__smgIntro.debug.scene.traverse((o) => { if (!o.isMesh && !o.isLine && !o.isPoints) return;
         const b = o.onBeforeRender, a = o.onAfterRender; let t0 = 0, c0 = 0;
         const mat = Array.isArray(o.material) ? o.material[0] : o.material, p = o.parent;
-        const lv = p && p.isLOD ? ' L' + p.levels.findIndex((l) => l.object === o) : '';
+        const lv = o.userData.lodLevel != null ? ' L' + o.userData.lodLevel : p && p.isLOD ? ' L' + p.levels.findIndex((l) => l.object === o) : '';
         const key = ((mat && mat.userData && mat.userData.key) || (mat && mat.name) || (mat && mat.type) || '?') + lv;
         o.onBeforeRender = function (...x) { t0 = r.info.render.triangles; c0 = r.info.render.calls; return b.apply(this, x); };
         o.onAfterRender = function (...x) { const e = m.get(key) || [0, 0]; e[0] += r.info.render.triangles - t0; e[1] += r.info.render.calls - c0; m.set(key, e); return a.apply(this, x); };
