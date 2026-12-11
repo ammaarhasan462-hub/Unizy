@@ -1539,6 +1539,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const camL = new THREE.Vector3(), pmL = new THREE.Matrix4(), fruL = new THREE.Frustum();
   const instUpdate = (camera) => {
     stamp++;
+    instHolder.userData.cam = camera;
     camL.setFromMatrixPosition(camera.matrixWorld);
     instHolder.worldToLocal(camL);
     pmL.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(instHolder.matrixWorld);
@@ -1589,6 +1590,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       // the renderer calls a LOD's update(camera) for every render before it looks at the LOD's children (the levels)
       instHolder = new THREE.LOD();
       instHolder.update = instUpdate;
+      // (for render_intro.py's checks: the families, and the camera of the last render)
+      instHolder.userData.fams = fams;
       group.add(instHolder);
     }
     const pos = new THREE.Vector3(), sc = new THREE.Vector3(), qq = new THREE.Quaternion();
