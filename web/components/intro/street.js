@@ -100,7 +100,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     if (rd.cls > 2 || rd.br) return;
     for (let i = 1; i < rd.pts.length; i++) {
       const [ax, az] = rd.pts[i - 1], [bx, bz] = rd.pts[i], L = Math.hypot(bx - ax, bz - az);
-      if (L > 0.5) segs.push({ ri, cls: rd.cls, w: rd.w, ax, az, bx, bz, L, dx: (bx - ax) / L, dz: (bz - az) / L });
+      if (L > 0.5) segs.push({ ri, cls: rd.cls, w: rd.w, ow: rd.ow, ax, az, bx, bz, L, dx: (bx - ax) / L, dz: (bz - az) / L });
     }
   });
   const G = 50, grid = new Map();
@@ -167,6 +167,10 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
   const pick = (pBus) => { const v = R(); return v < pBus ? 'bus' : v < pBus + 0.3 ? 'cab' : v < pBus + 0.3 + 0.12 ? 'van' : 'car'; };
   // the kerb lane's offset from the centre line, for a road w metres wide (both ways: half each)
   const laneOff = (w) => Math.max(1.4, w / 4);
+  // a road's lanes: [direction along the segment (1 or -1), offset to the left of the travel direction]. Two-way: one
+  // lane each way; one-way (the bake's fifth element, points in the direction of travel): both lanes along it, or one
+  // down the middle of a narrow street
+  const lanes = (s) => (!s.ow ? [[1, laneOff(s.w)], [-1, laneOff(s.w)]] : s.w < 8 ? [[1, 0]] : [[1, laneOff(s.w)], [1, -laneOff(s.w)]]);
   // buses waiting at about a third of the stops, in the kerb lane, their doors at the pole
   let nBusStop = 0;
   const shelters = [];
@@ -175,7 +179,8 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     if (!ns.length) return;
     const [s, t, , side] = ns[0];
     const sg = side >= 0 ? 1 : -1;
-    // the travel direction with the stop on its left: along the segment if the stop is on its left
+    // the heading with the stop on its left (along the segment if the stop is on its left): the shelter's frame, and the
+    // buses' way on a two-way road; on a one-way street they run along it, in the lane on the stop's side
     const dx = s.dx * sg, dz = s.dz * sg;
     const px = s.ax + s.dx * t, pz = s.az + s.dz * t;
     // (the left of heading (dx, dz) is (dz, -dx))
@@ -188,12 +193,13 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
       shelters.push([at(sx, 0, sz, ang, 1, 1, 1), new THREE.Color('#ffffff')]);
     }
     if (s.cls <= 2 && R() < 0.38) {
-      const off = laneOff(s.w);
-      const bx = px + dz * off - dx * (kinds.bus.len / 2 - 1.2), bz = pz - dx * off - dz * (kinds.bus.len / 2 - 1.2);
-      if (place('bus', bx, bz, dx, dz)) nBusStop++;
+      const off = laneOff(s.w), hx = s.ow ? s.dx : dx, hz = s.ow ? s.dz : dz;
+      // (dz, -dx) * off is the lane on the stop's side either way
+      const bx = px + dz * off - hx * (kinds.bus.len / 2 - 1.2), bz = pz - dx * off - hz * (kinds.bus.len / 2 - 1.2);
+      if (place('bus', bx, bz, hx, hz)) nBusStop++;
     }
   });
-  // queues back from the traffic signals on the main roads, each way
+  // queues back from the traffic signals on the main roads, in each lane
   let nQueued = 0;
   signals.forEach(([x, z]) => {
     const ns = segsNear(x, z, 4, 1);
@@ -201,9 +207,9 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     ns.forEach(([s, t]) => {
       if (done.has(s.ri)) return;
       done.add(s.ri);
-      [1, -1].forEach((sg) => {
+      lanes(s).forEach(([sg, off]) => {
         if (R() > 0.55) return;
-        const dx = s.dx * sg, dz = s.dz * sg, off = laneOff(s.w);
+        const dx = s.dx * sg, dz = s.dz * sg;
         const px = s.ax + s.dx * t, pz = s.az + s.dz * t;
         let back = 3.2;
         const n = 1 + Math.floor(R() * R() * 5);
@@ -219,11 +225,11 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
       });
     });
   });
-  // the moving traffic, caught where it is: sparse at dawn, both ways along the main roads
+  // the moving traffic, caught where it is: sparse at dawn, along the main roads' lanes
   segs.forEach((s) => {
     if (s.cls > 1) return;
-    [1, -1].forEach((sg) => {
-      const dx = s.dx * sg, dz = s.dz * sg, off = laneOff(s.w);
+    lanes(s).forEach(([sg, off]) => {
+      const dx = s.dx * sg, dz = s.dz * sg;
       for (let a = R() * 60; a < s.L; a += 40 + R() * 70) {
         const t = sg > 0 ? a : s.L - a;
         const x = s.ax + s.dx * t + dz * off, z = s.az + s.dz * t - dx * off;
@@ -244,9 +250,9 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
         if (R() > 0.55) continue;
         const x = s.ax + s.dx * a + s.dz * off * sg, z = s.az + s.dz * a - s.dx * off * sg;
         if (Math.hypot(x, z) > PARK_R) continue;
-        // parked facing the way the traffic on that side runs
-        const k = R() < 0.1 ? 'van' : R() < 0.08 ? 'cab' : 'car';
-        if (place(k, x, z, s.dx * sg, s.dz * sg, false)) nParked++;
+        // parked facing the way the traffic on that side runs (on a one-way street, its way)
+        const k = R() < 0.1 ? 'van' : R() < 0.08 ? 'cab' : 'car', hs = s.ow ? 1 : sg;
+        if (place(k, x, z, s.dx * hs, s.dz * hs, false)) nParked++;
       }
     });
   });
@@ -261,7 +267,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
   const paint = plainMaterial({ roughness: 0.42, metalness: 0.2 }, 'city-veh');
   const glass = plainMaterial({ roughness: 0.08, metalness: 0.1 }, 'city-vglass');
   // the buses run lit at dawn: their decks glow through the glass
-  const busGlass = plainMaterial({ roughness: 0.1, metalness: 0.1, emissive: '#ffcf96', emissiveIntensity: 0.3 }, 'city-vglass');
+  const busGlass = plainMaterial({ roughness: 0.1, metalness: 0.1, emissive: '#ffb877', emissiveIntensity: 0.12 }, 'city-vglass');
   const iron = plainMaterial({ roughness: 0.55, metalness: 0.3, color: '#26292b' }, 'city-lamp');
   const steel = plainMaterial({ roughness: 0.5, metalness: 0.4, color: '#7a7e82' }, 'city-column');
   // (the lamp heads from 450 m, the columns from 300 m: under a pixel wide there; vehicles drawn out to 900 m)

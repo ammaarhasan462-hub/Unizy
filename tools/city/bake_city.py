@@ -1611,7 +1611,11 @@ def bake(site):
                 road_segs.append((CLS.get(hw.replace('_link', ''), 2), w, seg))
                 if t.get('name') and CLS.get(hw.replace('_link', ''), 2) <= 2:
                     named_segs.append((t['name'], seg))
-                roads.append([CLS.get(hw.replace('_link', ''), 2), round(w, 1), 1 if t.get('bridge') == 'yes' else 0, flat(seg)])
+                # one-way streets (and roundabouts) carry a fifth element, 1, their points in the direction of travel
+                ow = t.get('oneway', 'yes' if t.get('junction') in ('roundabout', 'circular') else 'no')
+                if ow == '-1':
+                    seg = seg[::-1]
+                roads.append([CLS.get(hw.replace('_link', ''), 2), round(w, 1), 1 if t.get('bridge') == 'yes' else 0, flat(seg)] + ([1] if ow in ('yes', '1', 'true', '-1') else []))
         elif t.get('railway') in ('rail', 'subway', 'light_rail') and t.get('tunnel') != 'yes' and t.get('layer', '0')[:1] != '-':
             for seg in clip_line(ring_pts(el['geometry'], fr)):
                 rails.append(flat(dp(seg, 0.5)))

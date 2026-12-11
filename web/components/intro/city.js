@@ -1747,7 +1747,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const toPx = (x, z) => [(x + H) * k, (z + H) * k];
   const poly = (ctx, rings) => { ctx.beginPath(); rings.forEach((rr) => rr.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); })); ctx.closePath(); };
   const line = (ctx, pts) => { ctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); };
-  const roads = data.r.map(([cls, w, br, f]) => ({ cls, w, br, pts: dec(f) }));
+  const roads = data.r.map(([cls, w, br, f, ow]) => ({ cls, w, br, ow: !!ow, pts: dec(f) }));
   const areas = data.a.map(([kind, of, ...hf]) => ({ kind, rings: [dec(of), ...hf.map(dec)] }));
   const AC = ['#2c3f46', '#6f8c47', '#5f8a45', '#3f5a2c', '#3e4043', '#6d665c', '#b3ac9e'];
   const mapTex = canvasTex(S, S, () => {});
