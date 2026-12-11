@@ -15,9 +15,19 @@ function part(x0, x1, y0, y1, z0, z1, faces = 'px nx py pz nz') {
   g.deleteAttribute('uv');
   const names = ['px', 'nx', 'py', 'ny', 'pz', 'nz'], idx = [], src = g.index.array;
   g.groups.forEach((gr, i) => { if (faces.includes(names[i])) for (let k = gr.start; k < gr.start + gr.count; k++) idx.push(src[k]); });
-  g.setIndex(idx);
   g.clearGroups();
-  return g;
+  return compact(g, idx);
+}
+// only the vertices the index uses (a box with faces left out keeps all 24)
+function compact(g, idx) {
+  const map = new Map(), P = [], N = [], p = g.attributes.position.array, n = g.attributes.normal.array;
+  const I = idx.map((v) => { if (!map.has(v)) { map.set(v, P.length / 3); P.push(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]); N.push(n[v * 3], n[v * 3 + 1], n[v * 3 + 2]); } return map.get(v); });
+  g.dispose();
+  const o = new THREE.BufferGeometry();
+  o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  o.setIndex(I);
+  return o;
 }
 // a frustum of a box: base [x0, x1] x [z0, z1] at y0, top [tx0, tx1] x [tz0, tz1] at y1, its four sides (and top)
 function taper(x0, x1, z0, z1, y0, tx0, tx1, tz0, tz1, y1, top = false) {
@@ -72,7 +82,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
   const at = (x, y, z, ang, sx, sy, sz) => m4.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, ang), S.set(sx, sy, sz)).clone();
   // ---------------------------------------------------------------- lamp columns (where the ground's pools are)
   const heritage = [], column = [], warmGlow = [], coolGlow = [], redGlow = [];
-  const LAMP_R = mobile ? 700 : 1100;
+  const LAMP_R = mobile ? 420 : 650;
   lamps.forEach(([x, z, major, dx, dz]) => {
     if (Math.hypot(x, z) > LAMP_R) return;
     const ang = Math.atan2(-dz, dx);
@@ -130,7 +140,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     car: { len: 4.4, h: 1.48, w: 1.8, col: () => CAR[Math.floor(R() * CAR.length)] },
     van: { len: 5.3, h: 2.3, w: 2.0, col: () => (R() < 0.7 ? '#eceae4' : CAR[Math.floor(R() * CAR.length)]) },
   };
-  const VEH_R = mobile ? 650 : 1050;
+  const VEH_R = mobile ? 550 : 850;
   let nVeh = 0;
   // a vehicle of kind k centred at (x, z), heading (dx, dz); lights: true at dawn for the traffic, false parked
   const place = (k, x, z, dx, dz, lights = true) => {
@@ -220,7 +230,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     });
   });
   // parked along the kerbs of the side streets near the campus (no lights)
-  const PARK_R = mobile ? 380 : 620;
+  const PARK_R = mobile ? 330 : 520;
   let nParked = 0;
   segs.forEach((s) => {
     if (s.cls !== 2 || s.w < 6.5) return;

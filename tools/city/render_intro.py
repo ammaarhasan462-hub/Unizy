@@ -50,6 +50,8 @@ with sync_playwright() as p:
     print("docks %s" % pg.evaluate("(() => { let n = null; window.__smgIntro.debug.scene.traverse((o) => { if (o.userData && o.userData.docks != null) n = o.userData.docks + ' (' + o.userData.dockLog + ')'; }); return n; })()"))
     # the city's trees: how many, their canopy lobes, and how many of each form (plane/large/small/slender/conifer)
     print("trees %s" % pg.evaluate("(() => { let n = null; window.__smgIntro.debug.scene.traverse((o) => { const t = o.userData && o.userData.trees; if (t) n = t.n + ' (' + t.lobes + ' lobes; forms ' + t.forms + ')'; }); return n; })()"))
+    # the street scene (street.js): lamp columns, vehicles (at the stops, queued at the signals, parked) and bus shelters
+    print("street %s" % pg.evaluate("(() => { let n = null; window.__smgIntro.debug.scene.traverse((o) => { if (o.userData && o.userData.street) n = JSON.stringify(o.userData.street); }); return n; })()"))
     LAG = """() => new Promise((res) => { const ts = []; let calls = 0, tris = 0, n = 0;
       const f = (t) => { ts.push(t); if (n > 0) { calls += window.__lag.calls; tris += window.__lag.tris; } window.__lag.calls = 0; window.__lag.tris = 0; n++;
         if (n < 6) requestAnimationFrame(f); else { const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b);
