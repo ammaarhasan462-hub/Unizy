@@ -54,11 +54,12 @@ function carGeos() {
   const glass = taper(-0.37, 0.31, -0.47, 0.47, 0.56, -0.3, 0.17, -0.41, 0.41, 0.995);
   return { body, glass };
 }
-// a London double-deck bus: the red skirt, the band between the decks and the roof; the two decks' glazing runs the
-// length of it. 36 triangles
+// a London double-deck bus: the red skirt, the band between the decks, the roof and the panelled back; the two
+// decks' glazing runs the length of it. 36 triangles
 function busGeos() {
-  const body = merge([part(-0.5, 0.5, 0.03, 0.27, -0.5, 0.5), part(-0.502, 0.502, 0.47, 0.55, -0.505, 0.505, 'px nx pz nz'), part(-0.5, 0.5, 0.935, 1.0, -0.5, 0.5)]);
-  const glass = part(-0.495, 0.495, 0.27, 0.935, -0.49, 0.49, 'px nx pz nz');
+  const body = merge([part(-0.5, 0.5, 0.03, 0.27, -0.5, 0.5), part(-0.502, 0.502, 0.47, 0.55, -0.505, 0.505, 'px nx pz nz'), part(-0.5, 0.5, 0.935, 1.0, -0.5, 0.5), part(-0.5, -0.495, 0.27, 0.935, -0.49, 0.49, 'nx')]);
+  // (the back is panelled: glass down the sides and across the front)
+  const glass = part(-0.495, 0.495, 0.27, 0.935, -0.49, 0.49, 'px pz nz');
   return { body, glass };
 }
 // lamp columns, +x towards the road. Side streets: a black heritage column with a lantern; main roads: a tall grey
@@ -153,7 +154,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     const c = new THREE.Color(K.col());
     const M = at(x, 0, z, ang, len, K.h, K.w);
     (k === 'bus' ? busB : carB).push([M, c]);
-    (k === 'bus' ? busG : carG).push([M, new THREE.Color(k === 'bus' ? '#4a4c50' : '#3a3d42')]);
+    (k === 'bus' ? busG : carG).push([M, new THREE.Color(k === 'bus' ? '#2e2f33' : '#3a3d42')]);
     // a cab for hire shows its amber TAXI sign
     if (k === 'cab' && lights && R() < 0.6) warmGlow.push([at(x + dx * len * 0.08, K.h + 0.06, z + dz * len * 0.08, ang, 0.14, 0.06, 0.32), null]);
     if (lights) {
@@ -267,7 +268,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
   const paint = plainMaterial({ roughness: 0.42, metalness: 0.2 }, 'city-veh');
   const glass = plainMaterial({ roughness: 0.08, metalness: 0.1 }, 'city-vglass');
   // the buses run lit at dawn: their decks glow through the glass
-  const busGlass = plainMaterial({ roughness: 0.1, metalness: 0.1, emissive: '#ffb877', emissiveIntensity: 0.12 }, 'city-vglass');
+  const busGlass = plainMaterial({ roughness: 0.1, metalness: 0.1, emissive: '#ffb470', emissiveIntensity: 0.045 }, 'city-vglass');
   const iron = plainMaterial({ roughness: 0.55, metalness: 0.3, color: '#26292b' }, 'city-lamp');
   const steel = plainMaterial({ roughness: 0.5, metalness: 0.4, color: '#7a7e82' }, 'city-column');
   // (the lamp heads from 450 m, the columns from 300 m: under a pixel wide there; vehicles drawn out to 900 m)
