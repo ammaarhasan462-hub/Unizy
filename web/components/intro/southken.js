@@ -55,8 +55,17 @@ function streets(r) {
 }
 
 // hand-built landmarks kept over the real map, moved onto their mapped footprints, with the real footprints they replace
-const LANDMARK_FIX = { nhm: [0, 121], kp: [-90, -8] };
+const LANDMARK_FIX = { kp: [-90, -8] };
 const LANDMARK_RECTS = [[245, 347, -82, 11], [-284, -140, -81, 202], [-284, -53, 216, 460], [689, 811, -830, -717], [438, 474, -73, -37]];
+
+// the museums' mapped outlines (OpenStreetMap, 2026, simplified to 0.8 m: x, z pairs): the Natural History Museum
+// with the Earth Galleries, and the V&A round the John Madejski Garden
+const NHM_OUTLINE = [-160.5, -81, -278.5, -68.5, -277, -51.5, -274, -51.5, -265.5, 18.5, -273, 19.5, -269, 51, -261, 50, -252.5, 120.5, -255, 121, -253, 137.5, -231, 135.5, -224, 187, -225.5, 187, -228, 184.5, -234, 185.5, -237, 188.5, -236, 195, -233, 197, -227, 196, -225, 193, -223.5, 193, -222.5, 202, -156, 194.5, -164.5, 124.5, -163, 124.5, -166.5, 100.5, -172.5, 101, -174.5, 76.5, -144.5, 72.5, -154.5, -11.5, -149, -12.5, -150, -21, -156, -20.5, -160.5, -59, -158, -59.5];
+const VA_OUTLINE = [-96, 215.5, -136, 222, -136.5, 220.5, -145, 222, -146.5, 222.5, -143, 252, -149.5, 253, -143.5, 263.5, -172.5, 269, -183, 227.5, -268.5, 237, -261.5, 282, -258, 295.5, -254.5, 295, -253, 296.5, -252, 296, -245.5, 322.5, -246.5, 322.5, -235.5, 363.5, -226.5, 390.5, -229.5, 392, -224, 405, -223, 405, -206, 447, -194.5, 442.5, -193.5, 440.5, -195, 436.5, -188.5, 433.5, -182.5, 447, -174, 443, -177, 436, -57, 381, -58.5, 377.5, -52.5, 375, -57, 366, -54, 364.5, -56.5, 358.5, -52.5, 357, -57, 330.5, -82, 251, -106.5, 256, -108, 244, -86, 241, -89, 217, -95.5, 218];
+const VA_GARDEN = [-125.5, 275.5, -121.5, 289.5, -123.5, 290.5, -120, 306.5, -115, 323.5, -111.5, 322.5, -107.5, 335, -148, 352, -156.5, 324, -155, 323.5, -158, 313, -159.5, 313.5, -168, 285];
+const inRing = (x, z, f) => { let ins = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) { if ((f[i + 1] > z) !== (f[j + 1] > z) && x < ((f[j] - f[i]) * (z - f[i + 1])) / (f[j + 1] - f[i + 1]) + f[i]) ins = !ins; } return ins; };
+// the Aston Webb Screen across the Sackler Courtyard, mapped as a building: drawn by hand instead
+const VA_SCREEN = [-185, -144, 221, 231];
 
 // buildSouthKen builds it all at once; buildSouthKenGen yields between slices (see buildCityGen)
 export function buildSouthKen(renderer, opts) { return runGen(buildSouthKenGen(renderer, opts)); }
@@ -66,7 +75,8 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   let real = null;
   if (cityData) {
     const keep = (x, z) => !inRect(x, z, CAMPUS, 4) && !LANDMARK_RECTS.some((q) => inRect(x, z, q, 4));
-    const skip = (x, z) => LANDMARK_RECTS.some((q) => inRect(x, z, q, 0));
+    // the map's buildings under a hand-built landmark (the V&A's by its outline, so the mews beside it stay)
+    const skip = (x, z) => LANDMARK_RECTS.some((q, i) => i !== 2 && inRect(x, z, q, 0)) || inRing(x, z, VA_OUTLINE) || inRect(x, z, VA_SCREEN, 0);
     // Imperial's own ground: the campus paving, Queen's Lawn, Dangoor Plaza, the courtyard north of the Sherfield Building
     const paint = (ctx, toPx) => {
       const box = (x0, z0, x1, z1) => { const [a, b] = toPx(x0, z0); const [c, d] = toPx(x1, z1); ctx.fillRect(a, b, c - a, d - b); };
@@ -75,6 +85,14 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
       ctx.fillStyle = '#c3bba8'; box(-22, -10, 30, 160); box(95, -60, 175, 50);
       ctx.fillStyle = '#5f7d3d'; box(108, -48, 132, -20); box(140, 10, 165, 40);
       ctx.fillStyle = '#b9b2a2'; box(430, -82, 482, -28);
+      // the V&A's Sackler Courtyard: pale porcelain tiles, open to Exhibition Road through the Aston Webb Screen
+      const yard = [[-183, 227.5], [-146.5, 222.5], [-143, 252], [-149.5, 253], [-143.5, 263.5], [-172.5, 269]];
+      ctx.save(); ctx.beginPath(); yard.forEach(([x, z], i) => { const [a, b] = toPx(x, z); if (i) ctx.lineTo(a, b); else ctx.moveTo(a, b); }); ctx.closePath();
+      ctx.fillStyle = '#d6d1c6'; ctx.fill(); ctx.clip();
+      ctx.strokeStyle = 'rgba(150,144,132,.55)'; ctx.lineWidth = 1;
+      for (let x = -185; x < -140; x += 2.5) { ctx.beginPath(); ctx.moveTo(...toPx(x, 220)); ctx.lineTo(...toPx(x, 272)); ctx.stroke(); }
+      for (let z = 220; z < 272; z += 2.5) { ctx.beginPath(); ctx.moveTo(...toPx(-185, z)); ctx.lineTo(...toPx(-140, z)); ctx.stroke(); }
+      ctx.restore();
     };
     try { real = yield* buildCityGen(cityData, { mobile, H, site: 'imperial', keep, skip, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
@@ -492,9 +510,64 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   }
   mergeSince(mAm);
 
+  // ------ the museums on their mapped footprints (OpenStreetMap, 2026: outlines simplified to 0.8 m). The street grid
+  // here runs about 7 degrees off north, so each front is laid out in its own frame (lx in from the front, lz along it)
+  // and turned onto its mapped line
+  const Y = new THREE.Vector3(0, 1, 0);
+  const placeSince = (mark, [ox, oz], ang) => {
+    const q = new THREE.Quaternion().setFromAxisAngle(Y, ang);
+    for (let i = mark; i < group.children.length; i++) { const c = group.children[i]; c.position.applyQuaternion(q); c.position.x += ox; c.position.z += oz; c.quaternion.premultiply(q); }
+  };
+  // a pitched roof (ridge along lz) over lx0..lx1, lz0..lz1, eaves at y, ridge h above
+  // (alongX: the ridge along lx instead, a gable to the front)
+  const ridge = (mat, x0, x1, z0, z1, y, h, alongX = false) => {
+    const m = shadowed(new THREE.Mesh(roofGeom, mat));
+    m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+    if (alongX) m.scale.set(x1 - x0, h, z1 - z0); else { m.rotation.y = Math.PI / 2; m.scale.set(z1 - z0, h, x1 - x0); }
+    group.add(m); return m;
+  };
+  const roofGeom = roofGeometry();
+  // a building on its mapped outline ([x, z, x, z, ...] rings, the first the outer, the rest courtyards): walls from
+  // 0 to h, uv in metres along and up them over (uS, vS), and a flat roof
+  const prism = (rings, h, wallMat, roofMat, uS, vS) => {
+    const p = [], nn = [], uv = [], ix = [];
+    rings.forEach((f, ri) => {
+      const rr = []; for (let i = 0; i < f.length; i += 2) rr.push([f[i], f[i + 1]]);
+      let A = 0; rr.forEach(([x0, z0], i) => { const [x1, z1] = rr[(i + 1) % rr.length]; A += x0 * z1 - x1 * z0; });
+      // outward: away from the outer ring's inside, into a courtyard
+      const sg = (A > 0 ? 1 : -1) * (ri ? -1 : 1);
+      let s = 0;
+      rr.forEach(([x0, z0], i) => {
+        const [x1, z1] = rr[(i + 1) % rr.length], L = Math.hypot(x1 - x0, z1 - z0);
+        if (L < 0.05) return;
+        const nx = (sg * (z1 - z0)) / L, nz = (-sg * (x1 - x0)) / L, b = p.length / 3;
+        p.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, h, z0);
+        for (let k = 0; k < 4; k++) nn.push(nx, 0, nz);
+        uv.push(s / uS, 0, (s + L) / uS, 0, (s + L) / uS, h / vS, s / uS, h / vS);
+        s += L;
+        // wound to face (nx, 0, nz): (b+1 - b) x (b+2 - b) is along (-dz, 0, dx)
+        const ok = (x1 - x0) * nz - (z1 - z0) * nx > 0;
+        if (ok) ix.push(b, b + 1, b + 2, b, b + 2, b + 3); else ix.push(b, b + 2, b + 1, b, b + 3, b + 2);
+      });
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nn, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(ix);
+    group.add(shadowed(new THREE.Mesh(g, wallMat)));
+    const shape = (f, S) => { for (let i = 0; i < f.length; i += 2) S[i ? 'lineTo' : 'moveTo'](f[i], -f[i + 1]); return S; };
+    const sh = shape(rings[0], new THREE.Shape());
+    rings.slice(1).forEach((f) => sh.holes.push(shape(f, new THREE.Path())));
+    const rg = new THREE.ShapeGeometry(sh);
+    rg.rotateX(-Math.PI / 2); rg.translate(0, h, 0);
+    group.add(shadowed(new THREE.Mesh(rg, roofMat)));
+  };
+
   const mNhm = group.children.length;
-  // Natural History Museum: the long Romanesque front on Cromwell Road in buff and blue-grey terracotta bands,
-  // twin central towers with spires, end pavilions with towers, the great hall behind
+  // Natural History Museum: Waterhouse's Romanesque front on Cromwell Road in buff and blue-grey terracotta bands,
+  // the central entrance between twin towers, end pavilions with towers, steep slate roofs, Hintze Hall behind, all on
+  // the museum's mapped outline (with the Earth Galleries, the old Geological Museum, on Exhibition Road)
   const nhmTex = canvasTex(512, 256, (ctx, W, Hh) => {
     ctx.fillStyle = '#cdb994'; ctx.fillRect(0, 0, W, Hh);
     for (let y = 0; y < Hh; y += 18) { ctx.fillStyle = '#8f9aa3'; ctx.fillRect(0, y, W, 5); }
@@ -505,36 +578,92 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
     }
   }, { repeat: [6, 1] });
   const nhm = plainMaterial({ map: nhmTex, roughness: 0.75, emissiveMap: nhmTex, emissive: '#ffffff', emissiveIntensity: 0.0 }, 'sk-nhm');
-  const nhmSolid = plainMaterial({ color: '#c9b591', roughness: 0.8 }, 'sk-nhm2');
   const slateR = plainMaterial({ color: '#4a5058', roughness: 0.55 }, 'sk-nhmr');
+  const stone = plainMaterial({ color: '#dcd4c2', roughness: 0.7 }, 'sk-va');
+  const dark = plainMaterial({ color: '#2b2826', roughness: 0.8 }, 'sk-dark');
+  // the walls: a 72 m run of the texture (16 bays of 4.5 m) round the outline, its full height over 21 m
+  prism([NHM_OUTLINE],
+    21, nhm, slateR, 432, 21);
+  const mNf = group.children.length;
   {
-    const F0 = -284; // front on Cromwell Road
-    box(nhm, F0, F0 + 22, 0, 22, -182, 40);
-    box(nhmSolid, F0 + 22, F0 + 140, 0, 20, -150, 10);
-    box(slateR, F0 + 30, F0 + 120, 20, 34, -95, -45); // Hintze Hall roof
+    // the front's frame: its main line runs from (-274, -51.5) to (-252.5, 120.5), the entrance block 7.5 m proud of it
+    // round z 35; lz from the entrance's centre, lx in from the front
     const tower = (x, z, w, h, sp) => { box(nhm, x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2); const s = shadowed(new THREE.Mesh(new THREE.ConeGeometry(w * 0.62, sp, 4), slateR)); s.rotation.y = Math.PI / 4; s.position.set(x, h + sp / 2, z); group.add(s); };
-    tower(F0 + 8, -83, 10, 50, 14); tower(F0 + 8, -59, 10, 50, 14);
-    box(nhm, F0 - 3, F0 + 22, 0, 30, -76, -66); // central entrance arch block
-    tower(F0 + 8, -178, 13, 32, 10); tower(F0 + 8, 36, 13, 32, 10);
-    for (let z = -170; z < 30; z += 22) { const s = shadowed(new THREE.Mesh(new THREE.ConeGeometry(3, 7, 4), slateR)); s.rotation.y = Math.PI / 4; s.position.set(F0 + 11, 25.5, z); group.add(s); }
+    ridge(slateR, 0.3, 15, -86, 86, 21, 7); // the front range's slate roof, end to end between the pavilions
+    box(nhm, -7.5, 8, 0, 29, -15.5, 15.5); // the central entrance block, with its gable
+    ridge(slateR, -7.5, 8, -15.5, 15.5, 29, 6, true);
+    box(dark, -7.9, -7.5, 0, 9, -5, 5); // the great arched doorway
+    tower(1, -13.5, 9.5, 46, 12); tower(1, 13.5, 9.5, 46, 12); // the twin towers (58 m)
+    for (const sg of [-1, 1]) {
+      box(nhm, -3, 16, 0, 25, sg > 0 ? 86.5 : -103, sg > 0 ? 103 : -86.5); // the end pavilions
+      tower(5, sg * 94.75, 12, 32, 10);
+      for (const lz of [24, 42, 60, 76]) { const c = shadowed(new THREE.Mesh(new THREE.ConeGeometry(2.6, 6.5, 4), slateR)); c.rotation.y = Math.PI / 4; c.position.set(7.6, 28 + 3.25, sg * lz); group.add(c); }
+    }
+    ridge(slateR, 30, 105, -22, 22, 21, 13); // Hintze Hall's roof (34 m)
   }
-  // the Science Museum (Portland stone, Exhibition Road front) and Imperial's buildings on Imperial College Road's south side come from imperial.js
-  box(portland, -232, -100, 0, 24, 60, 196);
-  box(portland, -100, -60, 0, 20, 120, 196);
+  placeSince(mNf, [-263.5, 35], 0.1208);
+  // the Earth Galleries' Portland stone front on Exhibition Road (mapped line (-222.5, 202) to (-156, 194.5))
+  const mEg = group.children.length;
+  box(portland, -33.5, 33.5, 0, 22, -26, 0.6);
+  placeSince(mEg, [-189.25, 198.25], 0.1124);
 
-  shiftSince(mNhm, LANDMARK_FIX.nhm);
+  // the Science Museum's East Block on Exhibition Road (1928): Portland stone, a giant order of columns over a rusticated
+  // ground floor, the entrance under them. The rest of the museum is the map's own building behind it. Its mapped
+  // front runs from (-125, 192) to (-57, 184); lx along it (north), lz out to the street
+  const mSm = group.children.length;
+  {
+    box(portland, -34, 34, 0, 24, -22, 0.6);
+    for (let i = 0; i < 11; i++) { const c = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 13.5, 12), stone)); c.position.set(-18 + i * 3.6, 6 + 6.75, 2.1); group.add(c); }
+    box(stone, -20, 20, 5.4, 6, 0.6, 3.1); // the balcony the columns stand on
+    box(stone, -20, 20, 19.5, 21.2, 0.6, 3.1); // their entablature
+    box(stone, -34, 34, 21.2, 22.0, 0.6, 1.6); // the cornice
+    box(dark, -6, 6, 0, 4.6, 0.6, 0.75); // the entrance doors
+  }
+  placeSince(mSm, [-91, 188], 0.1172);
   mergeSince(mNhm);
-  // V&A: Aston Webb's Cromwell Road front in red brick and Portland stone, the central tower with its open crown
+
+  // V&A: Aston Webb's Cromwell Road front in red brick and Portland stone bands, the stone frontispiece and the central
+  // tower with its open crown and the figure of Fame; the mapped outline round the John Madejski Garden, out to its
+  // northern edge; the Aston Webb Screen across the Sackler Courtyard on Exhibition Road
   const mVa = group.children.length;
   {
-    const va = facadeMaterial({ floor: 5.0, bay: 3.6, winW: 0.4, winH: 0.6, lit: 0.22, color: '#a35a42', frame: '#e3d9c4', roof: '#596068' });
-    box(va, -284, -262, 0, 24, 222, 460);
-    box(va, -262, -150, 0, 20, 222, 300);
-    box(va, -262, -120, 0, 22, 380, 460);
-    box(portland, -286, -262, 0, 30, 316, 344);
-    const t = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7.5, 16, 8), plainMaterial({ color: '#d8d0bc', roughness: 0.7 }, 'sk-va'))); t.position.set(-274, 38, 330); group.add(t);
-    const crown = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.6, 6, 8, 1, true), plainMaterial({ color: '#d8d0bc', roughness: 0.6, side: THREE.DoubleSide }, 'sk-va2'))); crown.position.set(-274, 49, 330); group.add(crown);
-    const fame = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4, 8), gold); fame.position.set(-274, 54, 330); group.add(fame);
+    const vaTex = canvasTex(512, 256, (ctx, W, Hh) => {
+      ctx.fillStyle = '#9c5641'; ctx.fillRect(0, 0, W, Hh);
+      for (let i = 0; i < 2600; i++) { const v = (i * 2654435761) >>> 0; ctx.fillStyle = `rgba(${110 + (v % 40)},${55 + ((v >> 8) % 25)},${40 + ((v >> 16) % 18)},.35)`; ctx.fillRect(v % W, (v >> 9) % Hh, 4, 1); }
+      // Portland stone: the base, the bands at each floor, the cornice and the pilasters between the bays
+      ctx.fillStyle = '#e1d7c2';
+      ctx.fillRect(0, Hh - 34, W, 34); ctx.fillRect(0, 150, W, 7); ctx.fillRect(0, 80, W, 6); ctx.fillRect(0, 0, W, 18);
+      for (let x = 0; x < W; x += 64) ctx.fillRect(x, 18, 7, Hh - 52);
+      // two tiers of tall windows, arched on the upper floor, a few lit
+      for (let x = 18; x < W; x += 64) {
+        for (const [y, h, arch] of [[160, 54, false], [90, 54, true], [26, 46, false]]) {
+          ctx.fillStyle = '#e1d7c2'; ctx.fillRect(x - 3, y - 3, 34, h + 6);
+          ctx.fillStyle = ((x * 13 + y * 7) % 11) < 3 ? '#efb36b' : '#2b2829';
+          ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + (arch ? 14 : 0)); if (arch) ctx.arc(x + 14, y + 14, 14, Math.PI, 0); else ctx.lineTo(x + 28, y); ctx.lineTo(x + 28, y + h); ctx.fill();
+        }
+      }
+    });
+    vaTex.wrapS = THREE.RepeatWrapping;
+    const vaWall = plainMaterial({ map: vaTex, roughness: 0.82, emissiveMap: vaTex, emissive: '#ffffff', emissiveIntensity: 0.0 }, 'sk-vaw');
+    const lead = plainMaterial({ color: '#59606a', roughness: 0.6, metalness: 0.2 }, 'sk-varoof');
+    // the walls: 8 bays of 4.6 m to the texture, its full height over 22 m
+    prism([VA_OUTLINE, VA_GARDEN], 22, vaWall, lead, 36.8, 22);
+    // the Cromwell Road front's centre, (-240.5, 343) on its mapped line: lz along the front (east), lx in from it
+    const mF = group.children.length;
+    box(stone, -3, 11, 0, 27, -16, 16); // the stone frontispiece over the main entrance
+    box(dark, -3.4, -3, 0, 10, -4.5, 4.5); // the entrance arch
+    ridge(lead, -3, 11, -16, 16, 27, 4, true);
+    box(stone, 6, 20, 22, 31, -8, 8); // the tower's base
+    const t = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7.5, 15, 8), stone)); t.position.set(13, 38.5, 0); group.add(t);
+    const crown = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.6, 6, 8, 1, true), plainMaterial({ color: '#d8d0bc', roughness: 0.6, side: THREE.DoubleSide }, 'sk-va2'))); crown.position.set(13, 49, 0); group.add(crown);
+    const fame = new THREE.Mesh(new THREE.ConeGeometry(0.8, 4, 8), gold); fame.position.set(13, 54, 0); group.add(fame);
+    placeSince(mF, [-240.5, 343], 0.2393);
+    // the Aston Webb Screen: stone piers and an entablature across the courtyard's mouth, (-183, 227.5) to (-146.5, 222.5);
+    // lx along it (north), lz into the courtyard
+    const mS = group.children.length;
+    for (let i = 0; i < 6; i++) box(stone, -18.4 + i * 7.04, -16.6 + i * 7.04, 0, 8.2, -1, 1);
+    box(stone, -18.4, 18.4, 8.2, 10.6, -1.2, 1.2);
+    placeSince(mS, [-164.75, 225], 0.1364);
   }
   mergeSince(mVa);
 

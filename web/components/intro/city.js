@@ -746,16 +746,6 @@ class Buf {
   }
 }
 
-// the same vertices and index, drawing only the base triangles (no GPU copy: the attributes are shared)
-function baseOnly(g) {
-  const f = new THREE.BufferGeometry();
-  Object.entries(g.attributes).forEach(([k, a]) => f.setAttribute(k, a));
-  f.setIndex(g.index);
-  f.setDrawRange(0, g.userData.nBase);
-  f.boundingSphere = g.boundingSphere;
-  return f;
-}
-
 // push a triangle into idx so that it faces along (nx, ny, nz)
 function triTo(buf, idx, a, b, c, nx, ny, nz) {
   const P = buf.p;
@@ -1497,29 +1487,125 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const roofMat = roofMaterial(tex);
   const wallFar = facade(tex, true);
   const near = (k) => { const [x, z] = tileC(k); return Math.hypot(x, z) < CAST_R; };
-  // each tile is two THREE.LODs on the same vertices. Walls: the full facade program near the camera, the stripped one
-  // (and no bay windows) beyond FAR_WALL metres from the tile's centre. Roofs: every parapet, dormer, rooflight and terrace
-  // out to FAR_ROOF metres, where they are a pixel or two across; the base roofs beyond
+  // Each tile has two levels on the same vertices. Walls: the full facade program near the camera, the stripped one
+  // (and no bay windows) beyond FAR_WALL metres from the tile's centre. Roofs: every parapet, dormer, rooflight and
+  // terrace out to FAR_ROOF metres, where they are a pixel or two across; the base roofs beyond.
+  // Every tile's walls (and, apart, roofs) are one vertex buffer, with an index laid out twice: every tile's triangles
+  // in a fixed order (a serpentine over the tiles), then every tile's base triangles in the same order. Before each
+  // render each tile picks its level by its centre's distance (as a THREE.LOD per tile did) and is culled by its own
+  // bounding sphere (as its mesh was); then each run of consecutive tiles at the same level is one draw, a range of
+  // that index (no upload: only the draw ranges change). So a handful of draws, not one a tile and level.
+  const tileFams = [];
   for (const [k, T1] of tiles) {
-    const cast = near(k);
     const [tx, tz] = tileC(k);
-    const add = (geo, matN, matF, at) => {
-      const lod = new THREE.LOD();
-      lod.position.set(tx, 0, tz);
-      [[geo, matN, 0], [baseOnly(geo), matF, at]].forEach(([gg, mm, d], i) => {
-        const m = new THREE.Mesh(gg, mm);
-        // the far copy shares the near mesh's vertices (render_intro.py counts them once)
-        if (i) m.userData.lodCopy = true;
-        m.position.set(-tx, 0, -tz);
-        m.castShadow = cast; m.receiveShadow = true;
-        lod.addLevel(m, d);
-      });
-      group.add(lod);
-    };
-    if (T1.walls.i.length) add(T1.walls.geo(true), wallMat, wallFar, FAR_WALL);
-    if (T1.roofs.i.length) add(T1.roofs.geo(false), roofMat, roofMat, FAR_ROOF);
+    const ix = Math.floor(k / 1000), iz = k % 1000;
+    const ord = ix * 1000 + (ix % 2 ? 999 - iz : iz);
+    if (T1.walls.i.length) tileFams.push(['w', { k, ord, x: tx, z: tz, cast: near(k), geo: T1.walls.geo(true) }]);
+    if (T1.roofs.i.length) tileFams.push(['r', { k, ord, x: tx, z: tz, cast: near(k), geo: T1.roofs.geo(false) }]);
+    T1.walls = T1.roofs = null;
     yield;
   }
+  const tiledLevels = (list, matN, matF, at) => {
+    if (!list.length) return;
+    // the casting tiles first, then the rest, each in the serpentine order
+    list.sort((a, b) => (b.cast - a.cast) || (a.ord - b.ord));
+    const g0 = list[0].geo, names = Object.keys(g0.attributes);
+    let nv = 0, nf = 0, nb = 0;
+    list.forEach((t) => { nv += t.geo.attributes.position.count; nf += t.geo.index.count; nb += t.geo.userData.nBase; });
+    const g = new THREE.BufferGeometry();
+    names.forEach((nm) => {
+      const a0 = g0.attributes[nm], arr = new a0.array.constructor(nv * a0.itemSize);
+      let o = 0;
+      list.forEach((t) => { const a = t.geo.attributes[nm]; arr.set(a.array, o); o += a.array.length; });
+      g.setAttribute(nm, new THREE.BufferAttribute(arr, a0.itemSize, a0.normalized));
+    });
+    const idx = new Uint32Array(nf + nb);
+    let v0 = 0, f = 0, b = nf;
+    list.forEach((t) => {
+      const src = t.geo.index.array, n = t.geo.index.count, nB = t.geo.userData.nBase;
+      t.f0 = f; t.b0 = b;
+      for (let i = 0; i < n; i++) idx[f + i] = src[i] + v0;
+      for (let i = 0; i < nB; i++) idx[b + i] = src[i] + v0;
+      f += n; b += nB; t.f1 = f; t.b1 = b;
+      v0 += t.geo.attributes.position.count;
+      if (!t.geo.boundingSphere) t.geo.computeBoundingSphere();
+      t.sph = t.geo.boundingSphere.clone();
+      t.geo.dispose(); t.geo = null;
+    });
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4 * H);
+    const holder = new THREE.LOD(), pool = [];
+    const mesh = (cast) => {
+      const v = new THREE.BufferGeometry();
+      names.forEach((nm) => v.setAttribute(nm, g.attributes[nm]));
+      v.setIndex(g.index);
+      v.boundingSphere = new THREE.Sphere();
+      const m = new THREE.Mesh(v, matN);
+      // (render_intro.py counts the shared vertices once, on the first)
+      if (pool.length) m.userData.lodCopy = true;
+      m.frustumCulled = false;
+      m.castShadow = cast; m.receiveShadow = true;
+      m.visible = false;
+      pool.push(m); holder.add(m);
+      return m;
+    };
+    // the first two draw everything (the engine's warm-up and upload passes: culling off, see below)
+    mesh(false); mesh(false);
+    const camL = new THREE.Vector3(), pmL = new THREE.Matrix4(), fru = new THREE.Frustum();
+    const st = new Int8Array(list.length);
+    holder.update = (camera) => {
+      let used = 0;
+      const draw = (s, e, far, cast, i0, i1) => {
+        let m = null;
+        for (let j = used; j < pool.length; j++) if (pool[j].castShadow === cast) { m = pool[j]; [pool[used], pool[j]] = [pool[j], pool[used]]; break; }
+        if (!m) { m = mesh(cast); [pool[used], pool[pool.length - 1]] = [pool[pool.length - 1], pool[used]]; }
+        used++;
+        m.material = far ? matF : matN;
+        m.userData.lodLevel = far ? 1 : 0;
+        m.geometry.setDrawRange(s, e - s);
+        // (the renderer sorts by this sphere's centre: the run's middle tile)
+        const sp = m.geometry.boundingSphere, tm = list[(i0 + i1) >> 1];
+        sp.center.set(tm.x, 0, tm.z); sp.radius = TILE;
+        m.visible = true;
+      };
+      // the engine's warm-up and upload passes turn culling off everywhere: then draw every tile once (that uploads
+      // the shared buffers whole), and one tile's base triangles with the far program (so it is compiled up front)
+      if (!holder.frustumCulled) {
+        const nc = list.filter((t) => t.cast).length, L = list.length;
+        if (nc) { draw(0, list[nc - 1].f1, false, true, 0, nc - 1); draw(list[0].b0, list[0].b1, true, true, 0, 0); }
+        if (nc < L) { draw(list[nc].f0, nf, false, false, nc, L - 1); draw(list[nc].b0, list[nc].b1, true, false, nc, nc); }
+      } else {
+        camL.setFromMatrixPosition(camera.matrixWorld);
+        holder.worldToLocal(camL);
+        pmL.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(holder.matrixWorld);
+        fru.setFromProjectionMatrix(pmL);
+        const allCast = !!(tileView.shadowPending && tileView.shadowPending());
+        const zoom = camera.zoom || 1;
+        // 0 not drawn, 1 near, 2 far; a casting tile is drawn in or out of view when the shadow map is due
+        for (let i = 0; i < list.length; i++) {
+          const t = list[i];
+          if (!(allCast && t.cast) && !fru.intersectsSphere(t.sph)) { st[i] = 0; continue; }
+          st[i] = Math.hypot(camL.x - t.x, camL.y, camL.z - t.z) / zoom >= at ? 2 : 1;
+        }
+        for (let i = 0; i < list.length;) {
+          const s = st[i];
+          if (!s) { i++; continue; }
+          let j = i;
+          while (j + 1 < list.length && st[j + 1] === s && list[j + 1].cast === list[i].cast) j++;
+          if (s === 1) draw(list[i].f0, list[j].f1, false, list[i].cast, i, j);
+          else draw(list[i].b0, list[j].b1, true, list[i].cast, i, j);
+          i = j + 1;
+        }
+      }
+      for (let j = used; j < pool.length; j++) pool[j].visible = false;
+    };
+    holder.userData.tiled = { tiles: list.length, pool };
+    group.add(holder);
+  };
+  tiledLevels(tileFams.filter((f) => f[0] === 'w').map((f) => f[1]), wallMat, wallFar, FAR_WALL);
+  yield;
+  tiledLevels(tileFams.filter((f) => f[0] === 'r').map((f) => f[1]), roofMat, roofMat, FAR_ROOF);
+  yield;
   // instanced pieces (trees, chimneys, lamp columns, the street's vehicles), tiled by distance.
   // Each 400 m tile (unit) picks a level of detail by its centre's distance from the camera, as a THREE.LOD per tile did
   // (the farthest level whose distance the camera is beyond). But every tile's instances at one level are drawn by one
