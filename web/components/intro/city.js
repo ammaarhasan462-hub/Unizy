@@ -1568,11 +1568,12 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         sp.center.set(tm.x, 0, tm.z); sp.radius = TILE;
         m.visible = true;
       };
-      // the engine's warm-up and upload passes turn culling off everywhere: then draw every triangle once
+      // the engine's warm-up and upload passes turn culling off everywhere: then draw every tile once (that uploads
+      // the shared buffers whole), and one tile's base triangles with the far program (so it is compiled up front)
       if (!holder.frustumCulled) {
         const nc = list.filter((t) => t.cast).length, L = list.length;
-        if (nc) { draw(0, list[nc - 1].f1, false, true, 0, nc - 1); draw(nf, list[nc - 1].b1, true, true, 0, nc - 1); }
-        if (nc < L) { draw(list[nc].f0, nf, false, false, nc, L - 1); draw(list[nc].b0, nf + nb, true, false, nc, L - 1); }
+        if (nc) { draw(0, list[nc - 1].f1, false, true, 0, nc - 1); draw(list[0].b0, list[0].b1, true, true, 0, 0); }
+        if (nc < L) { draw(list[nc].f0, nf, false, false, nc, L - 1); draw(list[nc].b0, list[nc].b1, true, false, nc, nc); }
       } else {
         camL.setFromMatrixPosition(camera.matrixWorld);
         holder.worldToLocal(camL);
