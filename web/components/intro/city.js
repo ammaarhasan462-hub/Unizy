@@ -1038,11 +1038,12 @@ function railMaterial() {
 
 // ------------------------------------------------------------------ the city
 // opts: { mobile, H, site, keep(x, z): false where trees and lamps must not go, skip(x, z): true for buildings a hand-built
-// landmark replaces, paint(ctx, toPx, k): draws hand-built ground (a campus) over the map }
+// landmark replaces, shade(x, z): false where the instanced pieces (trees) must cast no shadow, even near the campus (a
+// sun gap kept open for a hand-built campus), paint(ctx, toPx, k): draws hand-built ground (a campus) over the map }
 // buildCity runs it all at once; buildCityGen yields between steps (every 150 buildings, each tile's meshes, each
 // layer of the map), so the intro can build the city a slice at a time while the clouds are on screen
 export function buildCity(city, opts) { return runGen(buildCityGen(city, opts)); }
-export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip = () => false, paint = null }) {
+export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip = () => false, shade = null, paint = null }) {
   const { data, tex } = city;
   const group = new THREE.Group();
   const r = rng(site === 'ucl' ? 2024 : 2025);
@@ -1712,15 +1713,24 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     by.forEach((items, k) => {
       const [ux, uz] = uC(k);
       const castB = cast && near(tileOf(ux, uz));
+      // a casting unit's instances where shade() says no go to the level's non-casting bucket (no new mesh: the far
+      // tiles already fill those)
+      const putS = (si, its) => {
+        if (!castB || !shade) return put(si, castB, u, its);
+        const yes = [], no = [];
+        its.forEach((it) => { pos.setFromMatrixPosition(it[0]); (shade(pos.x, pos.z) ? yes : no).push(it); });
+        if (yes.length) put(si, true, u, yes);
+        if (no.length) put(si, false, u, no);
+      };
       const u = { x: ux, z: uz, at: [0], spec: [0], lv: -1 };
-      put(0, castB, u, items);
+      putS(0, items);
       if (farGeo) {
         u.at.push(farAt); u.spec.push(farGeo === 'none' ? -1 : 1);
-        if (farGeo !== 'none') put(1, castB, u, items);
+        if (farGeo !== 'none') putS(1, items);
       }
       if (thinS >= 0 && items.length >= thin.keep) {
         u.at.push(thin.at); u.spec.push(thinS);
-        put(thinS, castB, u, items.filter((_, i) => i % thin.keep === 0).map(([mm, c]) => [mm.clone().scale(sc.set(thin.grow, thin.grow, thin.grow)), c]));
+        putS(thinS, items.filter((_, i) => i % thin.keep === 0).map(([mm, c]) => [mm.clone().scale(sc.set(thin.grow, thin.grow, thin.grow)), c]));
       }
       (more || []).forEach((m, j) => {
         const own = alt[j] ? alt[j].get(k) : null;
@@ -1728,7 +1738,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         if (!own && items.length < m.keep) return;
         u.at.push(m.at); u.spec.push(moreS[j]);
         const its = own || (m.keep === 1 && m.grow === 1 ? items : items.filter((_, i) => i % m.keep === 0).map(([mm, c]) => [mm.clone().scale(sc.set(m.grow, m.grow, m.grow)), c]));
-        put(moreS[j], castB, u, its);
+        putS(moreS[j], its);
       });
       // (THREE.LOD sorts its levels by distance)
       const ord = u.at.map((_, i) => i).sort((p, q) => u.at[p] - u.at[q]);
