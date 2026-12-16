@@ -4,7 +4,7 @@
 // Gherkin, St Paul's, the BT Tower) at their mapped positions. Used for Queen Mary (Mile End) and LSE (Aldwych).
 import * as THREE from 'three';
 import { MAP_HALF } from './shaders';
-import { baseBox, canvasTex, facadeMaterial, groundBox, mergeStatic, plainMaterial, rng, runGen } from './materials';
+import { baseBox, canvasTex, facadeMaterial, groundBox, mergeStatic, plainMaterial, rng, runGen, avGeometry } from './materials';
 import { buildCityGen } from './city';
 
 const H = MAP_HALF;
@@ -196,7 +196,7 @@ float riverX(float z){ float f = clamp((z - RV_Z0) / RV_DZ, 0.0, ${(rs.N - 1.001
   (real ? real.tallTops : []).forEach(([x, h, z]) => av.push([new THREE.Matrix4().compose(new THREE.Vector3(x, h + 2, z), q0, new THREE.Vector3(2.2, 2.2, 2.2))]));
   if (bt) av.push([new THREE.Matrix4().compose(new THREE.Vector3(bt[0], 183, bt[1]), q0, new THREE.Vector3(1.6, 1.6, 1.6))]);
   const avMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.3, 0.15) });
-  inst(new THREE.SphereGeometry(1, 8, 6), avMat, av.map(([m]) => [m, new THREE.Color(1, 1, 1)]));
+  inst(avGeometry(), avMat, av.map(([m]) => [m, new THREE.Color(1, 1, 1)]));
 
   const trafficU = real ? real.trafficU : { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() } };
   return { group, mapTex, emTex, trafficU, avMat, riverGLSL, riverAt, riverTex, real };

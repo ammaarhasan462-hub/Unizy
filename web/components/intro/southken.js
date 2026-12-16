@@ -7,7 +7,7 @@
 // imperial.js.
 import * as THREE from 'three';
 import { MAP_HALF } from './shaders';
-import { baseBox, canvasTex, facadeMaterial, groundBox, leafMaterial, mergeStatic, plainMaterial, rng, roofGeometry, treeGeometry, runGen } from './materials';
+import { baseBox, canvasTex, facadeMaterial, groundBox, leafMaterial, mergeInterior, mergeStatic, plainMaterial, rng, roofGeometry, treeGeometry, runGen, avGeometry } from './materials';
 import { buildCityGen } from './city';
 
 const H = MAP_HALF;
@@ -824,7 +824,11 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
     for (const [dx, dz] of [[-72, -44], [72, -44], [-72, 44], [72, 44]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 5.8, 52, 24), white); c.position.set(bxp + dx, 76, bz + dz); group.add(c); }
   }
   const avMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.3, 0.15) });
-  inst(new THREE.SphereGeometry(1, 8, 6), avMat, av.map((m) => [m, new THREE.Color(1, 1, 1)]), false);
+  inst(avGeometry(), avMat, av.map((m) => [m, new THREE.Color(1, 1, 1)]), false);
+  // the landmarks' facade boxes (the Royal College of Music, the Albert Hall Mansions, Battersea...) merged per material,
+  // each vertex carrying its box's size (FAC_ATTR), a lone box too: the campus's merged facades already compile that
+  // program, so the plain facade program is never needed (one program fewer at start-up), and fewer draw calls
+  mergeInterior(group, [], [], { only: (o) => o.parent === group && o.material.userData.prog === 'facade', single: true });
 
   return { group, mapTex, emTex, blocks, trafficU, avMat, riverTex };
 }

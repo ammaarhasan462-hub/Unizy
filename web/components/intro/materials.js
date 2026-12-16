@@ -153,7 +153,9 @@ export function mergeStatic(src) {
 // upgrade later tells apart by their own geometry; a RegExp skips every key it matches). Facade boxes merge too, each vertex
 // carrying its box's size (facadeMaterial's FAC_ATTR). Materials keep their keys, so the
 // surfaces swapped in by key later still find them; uvs are kept, as merged groups share one attribute layout.
-export function mergeInterior(root, skip = [], skipKeys = []) {
+// opts.only(o): merge only the meshes it passes; opts.single: a facade box alone in its material is converted too (so
+// no plain facade program is left beside the merged one)
+export function mergeInterior(root, skip = [], skipKeys = [], opts = {}) {
   if (!root) return 0;
   const no = new Set();
   skip.forEach((o) => { if (o && o.isObject3D) o.traverse((c) => no.add(c)); });
@@ -165,6 +167,7 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   const isFac = (m) => m.userData && m.userData.prog === 'facade' && m.isMeshStandardMaterial;
   root.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || no.has(o) || o.children.length || Array.isArray(o.material)) return;
+    if (opts.only && !opts.only(o)) return;
     const m = o.material;
     if (!m || m.transparent || m.isShaderMaterial || o.renderOrder || o.onBeforeRender !== base || o.morphTargetInfluences) return;
     if (m.userData && skipKeys.some((k) => (k instanceof RegExp ? k.test(m.userData.key || '') : k === m.userData.key))) return;
@@ -181,8 +184,8 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   let saved = 0;
   const mw = new THREE.Matrix4();
   for (const { m, list } of by.values()) {
-    if (list.length < 2) continue;
     const fac = isFac(m);
+    if (list.length < (fac && opts.single ? 1 : 2)) continue;
     if (fac && list.some((o) => !o.geometry.attributes.normal)) continue;
     const sc = new THREE.Vector3();
     const geos = list.map((o) => {
@@ -225,6 +228,10 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   }
   return saved;
 }
+
+// an aviation light on a tower top: a red glow a few pixels across at most (the nearest tall tops are a kilometre off), so
+// an octahedron, 8 triangles, not a sphere's 80, sized to cover the same area (hundreds of them at every university)
+export function avGeometry() { return new THREE.OctahedronGeometry(1.25); }
 
 export function canvasTex(w, h, draw, opts = {}) {
   const c = document.createElement('canvas');

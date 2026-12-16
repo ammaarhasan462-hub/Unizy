@@ -3,7 +3,7 @@
 // nearby landmarks (Senate House, UCH, BT Tower, British Museum), the Thames, and the City and the Shard on the horizon.
 import * as THREE from 'three';
 import { MAP_HALF } from './shaders';
-import { baseBox, canvasTex, facadeMaterial, groundBox, leafMaterial, mergeStatic, plainMaterial, rng, roofGeometry, treeGeometry, runGen } from './materials';
+import { baseBox, canvasTex, facadeMaterial, groundBox, leafMaterial, mergeStatic, plainMaterial, rng, roofGeometry, treeGeometry, runGen, avGeometry } from './materials';
 import { buildCityGen } from './city';
 
 const H = MAP_HALF;
@@ -435,7 +435,7 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
   const btb = realBT ? { cx: realBT[0], cz: realBT[1] } : blocks.find((b) => b.landmark === 'bt');
   if (btb) av.push([new THREE.Matrix4().compose(new THREE.Vector3(btb.cx, 183, btb.cz), q0, new THREE.Vector3(1.6, 1.6, 1.6))]);
   const avMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.3, 0.15) });
-  inst(new THREE.SphereGeometry(1, 8, 6), avMat, av.map(([m]) => [m, new THREE.Color(1, 1, 1)]), false);
+  inst(avGeometry(), avMat, av.map(([m]) => [m, new THREE.Color(1, 1, 1)]), false);
   const glassy = plainMaterial({ color: '#7f909b', roughness: 0.1, metalness: 0.5 }, 'glassy');
   const shard = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 32, 310, 4, 1), glassy);
   const rs = real && real.landmarks['The Shard'];
