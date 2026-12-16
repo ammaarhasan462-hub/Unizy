@@ -52,11 +52,14 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
   const r = rng(1234);
   const group = new THREE.Group();
   // the real Bloomsbury from OpenStreetMap when it has loaded; the hand-built grid below otherwise
-  // The map's own UCL (the Wilkins Building, its wings and the real Main Quad) lies across Gower Street from the
-  // hand-built one (bake_city.py keeps its buildings out: SUN_GAP), so the low dawn sun reaches the Portico. Its ground
-  // is planted as mapped (the Quad's trees and lawns) and lit, with Gower Street's lamps and traffic, but nothing there
-  // casts a shadow (shade): at under a degree of sun, a tree there would shade the Portico.
-  const keepReal = (x, z) => !inRect(x, z, [-22, 22, -66, 114], 4) && !inRect(x, z, [-67, 67, -28, 114], 4);
+  // The map's own UCL lies across Gower Street from the hand-built one (SUN_GAP): bake_city.py leaves out its Wilkins
+  // Building and lodges, and draws the rest (its wings and Gower Street ranges round the real Main Quad, planted and
+  // lit as mapped, with Gower Street's lamps and traffic), but nothing there casts a shadow (shade): at under a degree
+  // of sun, a tree or a range there would shade the Portico. No trees or lamps under the camera's descent over it
+  // (0.57 to 0.66: down from 55 m to the Quad), where a tall plane's crown would fill the screen.
+  const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+  const keepReal = (x, z) => !inRect(x, z, [-22, 22, -66, 114], 4) && !inRect(x, z, [-67, 67, -28, 114], 4) &&
+    !(z > 112 && (seg(x, z, 130, 215, 10, 150) < 28 || seg(x, z, 10, 150, 0, 112) < 20));
   const shade = (x, z) => !inRect(x, z, SUN_GAP, 0);
   let real = null;
   if (cityData) {
