@@ -1051,10 +1051,12 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // and only tiles near the campus cast shadows at all
   const TILE = 400, CAST_R = 850;
   const tileOf = (x, z) => Math.floor((x + H) / TILE) * 1000 + Math.floor((z + H) / TILE);
-  const tileC = (k) => [Math.floor(k / 1000) * TILE - H + TILE / 2, (k % 1000) * TILE - H + TILE / 2];
+  // (a tile's buildings that shade() keeps from casting are a tile of their own, its key + 500: centred on the same
+  // place, never casting)
+  const tileC = (k) => [Math.floor(k / 1000) * TILE - H + TILE / 2, (k % 500) * TILE - H + TILE / 2];
   const tiles = new Map();
   const tile = (x, z) => {
-    const k = tileOf(x, z);
+    const k = tileOf(x, z) + (shade && !shade(x, z) ? 500 : 0);
     if (!tiles.has(k)) tiles.set(k, { walls: new Buf(), roofs: new Buf() });
     return tiles.get(k);
   };
@@ -1487,7 +1489,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const wallMat = facade(tex);
   const roofMat = roofMaterial(tex);
   const wallFar = facade(tex, true);
-  const near = (k) => { const [x, z] = tileC(k); return Math.hypot(x, z) < CAST_R; };
+  const near = (k) => { const [x, z] = tileC(k); return k % 1000 < 500 && Math.hypot(x, z) < CAST_R; };
   // Each tile has two levels on the same vertices. Walls: the full facade program near the camera, the stripped one
   // (and no bay windows) beyond FAR_WALL metres from the tile's centre. Roofs: every parapet, dormer, rooflight and
   // terrace out to FAR_ROOF metres, where they are a pixel or two across; the base roofs beyond.
