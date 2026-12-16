@@ -33,9 +33,6 @@ export const STYLES = [
 const FAMS = ['brick', 'plaster', 'stone', 'concrete'];
 const FAR_TEX = 650; // metres: walls further off use their texture layer's average (see facade())
 const FAR_WALL = 720; // metres from a tile's centre: beyond it the tile's walls draw with the far facade program, no bay windows
-// where the intro's camera is at 0.46 and what it looks at (x, z, target x, target z: engine.js's keys), for the tiles'
-// order (see tiledLevels)
-const TILE_VIEW = { ucl: [70, -300, 0, -20], imperial: [730, 80, 380, -45], qmul: [-1100, 700, -200, 150], lse: [-700, -80, -130, 150], kcl: [-420, -150, -60, 10] };
 const FAR_ROOF = 470; // and beyond this its roofs draw without parapets, dormers, rooflights or terraces
 
 async function texIndex() {
@@ -1501,22 +1498,11 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // render each tile picks its level by its centre's distance (as a THREE.LOD per tile did) and is culled by its own
   // bounding sphere (as its mesh was); then each run of consecutive tiles at the same level is one draw, a range of
   // that index (no upload: only the draw ranges change). So a handful of draws, not one a tile and level.
-  // The order of the tiles in that index: from where the intro's camera looks at the campus in its aerial frames (VIEW,
-  // the camera at 0.46 and its look-at target), by ring (distance from there) and then bearing, counted from straight
-  // behind the camera. A frustum is a wedge from the camera, so the tiles it sees at one level lie together and draw as
-  // one or two runs, where the old serpentine over the rows left a run a row. Elsewhere the serpentine
-  const VIEW = TILE_VIEW[site];
-  const TAU = Math.PI * 2;
   const tileFams = [];
   for (const [k, T1] of tiles) {
     const [tx, tz] = tileC(k);
     const ix = Math.floor(k / 1000), iz = k % 1000;
-    let ord = ix * 1000 + (ix % 2 ? 999 - iz : iz);
-    if (VIEW) {
-      const [px, pz, lx, lz] = VIEW, d = Math.hypot(tx - px, tz - pz);
-      const a = (((Math.atan2(tz - pz, tx - px) - Math.atan2(pz - lz, px - lx)) % TAU) + TAU) % TAU;
-      ord = (d < 650 ? 0 : d < 1200 ? 1 : 2) * 100000 + Math.round(a * 10000) + (iz >= 500 ? 0.5 : 0);
-    }
+    const ord = ix * 1000 + (ix % 2 ? 999 - iz : iz);
     if (T1.walls.i.length) tileFams.push(['w', { k, ord, x: tx, z: tz, cast: near(k), geo: T1.walls.geo(true) }]);
     if (T1.roofs.i.length) tileFams.push(['r', { k, ord, x: tx, z: tz, cast: near(k), geo: T1.roofs.geo(false) }]);
     T1.walls = T1.roofs = null;

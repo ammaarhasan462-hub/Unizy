@@ -154,7 +154,9 @@ export function mergeStatic(src) {
 // carrying its box's size (facadeMaterial's FAC_ATTR). Materials keep their keys, so the
 // surfaces swapped in by key later still find them; uvs are kept, as merged groups share one attribute layout.
 // opts.only(o): merge only the meshes it passes; opts.single: a facade box alone in its material is converted too (so
-// no plain facade program is left beside the merged one)
+// no plain facade program is left beside the merged one); opts.inst: small instanced parts of unpatched materials (a
+// campus's columns, balusters, railings: no instance colours, at most 40k vertices) are baked into the merge too, an
+// instance at a time, so a material's instanced and plain parts are one draw (the stone's ashlar is world-space)
 export function mergeInterior(root, skip = [], skipKeys = [], opts = {}) {
   if (!root) return 0;
   const no = new Set();
@@ -165,8 +167,10 @@ export function mergeInterior(root, skip = [], skipKeys = [], opts = {}) {
   const base = THREE.Object3D.prototype.onBeforeRender;
   // facade boxes draw their windows from the box's own size (its model matrix): merged, each vertex carries it instead
   const isFac = (m) => m.userData && m.userData.prog === 'facade' && m.isMeshStandardMaterial;
+  const bake = (o) => opts.inst && o.isInstancedMesh && !o.instanceColor && !o.isBatchedMesh && o.material && !Array.isArray(o.material) && !o.material.userData.patch &&
+    !isFac(o.material) && o.geometry.attributes.position && o.count > 0 && o.count * o.geometry.attributes.position.count <= 40000;
   root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || no.has(o) || o.children.length || Array.isArray(o.material)) return;
+    if (!o.isMesh || (o.isInstancedMesh && !bake(o)) || o.isSkinnedMesh || no.has(o) || o.children.length || Array.isArray(o.material)) return;
     if (opts.only && !opts.only(o)) return;
     const m = o.material;
     if (!m || m.transparent || m.isShaderMaterial || o.renderOrder || o.onBeforeRender !== base || o.morphTargetInfluences) return;
@@ -188,7 +192,21 @@ export function mergeInterior(root, skip = [], skipKeys = [], opts = {}) {
     if (list.length < (fac && opts.single ? 1 : 2)) continue;
     if (fac && list.some((o) => !o.geometry.attributes.normal)) continue;
     const sc = new THREE.Vector3();
-    const geos = list.map((o) => {
+    const im4 = new THREE.Matrix4();
+    const geos = list.flatMap((o) => {
+      if (o.isInstancedMesh) {
+        const out = [];
+        for (let i = 0; i < o.count; i++) {
+          const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone().setIndex([...Array(o.geometry.attributes.position.count).keys()]);
+          g.clearGroups();
+          o.getMatrixAt(i, im4);
+          mw.multiplyMatrices(inv, o.matrixWorld).multiply(im4);
+          g.applyMatrix4(mw);
+          if (mw.determinant() < 0) { const ix = g.index.array.slice(); for (let j = 0; j < ix.length; j += 3) { const t = ix[j + 1]; ix[j + 1] = ix[j + 2]; ix[j + 2] = t; } g.setIndex(Array.from(ix)); }
+          out.push(g);
+        }
+        return out;
+      }
       const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone().setIndex([...Array(o.geometry.attributes.position.count).keys()]);
       g.clearGroups();
       if (fac) {
