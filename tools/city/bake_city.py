@@ -1364,6 +1364,7 @@ def bake(site):
         return pts
 
     info = {}
+    keep_out_fn = None
     if site == 'ucl':
         g = [p for el in named.get('Gower Street', []) if el['type'] == 'way' and 'highway' in el.get('tags', {}) for p in el_pts(el, tmp.enu)]
         # Gower Street runs NNW-SSE; principal axis by PCA
@@ -1389,8 +1390,16 @@ def bake(site):
             wx = fr0(51.52467, -0.13395)[0]
         fr = Frame(tmp.lat0, tmp.lon0, rot, wx, gz - 115.0)
         info.update({'rot_deg': round(math.degrees(rot), 2), 'gower_z_raw': round(gz, 1), 'portico_x_raw': round(wx, 1)})
-        # the hand-built Wilkins Building and Main Quad (ucl.js), and the low frontage across Gower Street
-        keep_out = [(-22, 22, -66, 114), (-67, 67, -28, 114), (-95, 95, 114, 250)]
+        # the hand-built Wilkins Building and Main Quad (ucl.js) stand across Gower Street from the real ones. The map's
+        # own UCL there (the sun gap, london.js's SUN_GAP: city.js draws it casting no shadow, so the low dawn sun still
+        # reaches the Portico) is drawn but for the Wilkins Building itself (every part inside its outline) and the
+        # gate's two lodges, which the hand-built campus has already: its wings, the Gower Street ranges and the
+        # Quad's observatories stand round a court where the Wilkins Building stood
+        keep_out = [(-22, 22, -66, 114), (-67, 67, -28, 114)]
+        if wil:
+            wil_ring = el_pts(wil[0], fr)
+            keep_in = lambda x, z: (pip(x, z, wil_ring) and 114 < z < 250) or (-10 < x < 10 and 119 < z < 131)
+            keep_out_fn = keep_in
     else:
         # origin on the anchor building (Queen's Tower, Queens' Building, ...), true north = +x
         cfg = SITES[site]
@@ -1422,7 +1431,7 @@ def bake(site):
             info.setdefault('places', {})[nm] = {'x': [round(min(p[0] for p in ps)), round(max(p[0] for p in ps))], 'z': [round(min(p[1] for p in ps)), round(max(p[1] for p in ps))]}
 
     def kept_out(x, z, m=0):
-        return any(a - m < x < b + m and c - m < z < d + m for a, b, c, d in keep_out)
+        return any(a - m < x < b + m and c - m < z < d + m for a, b, c, d in keep_out) or (keep_out_fn is not None and keep_out_fn(x, z))
 
     # ------------------------------------------------------------------ buildings
     parts, blds = [], []

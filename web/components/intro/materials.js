@@ -153,7 +153,11 @@ export function mergeStatic(src) {
 // upgrade later tells apart by their own geometry; a RegExp skips every key it matches). Facade boxes merge too, each vertex
 // carrying its box's size (facadeMaterial's FAC_ATTR). Materials keep their keys, so the
 // surfaces swapped in by key later still find them; uvs are kept, as merged groups share one attribute layout.
-export function mergeInterior(root, skip = [], skipKeys = []) {
+// opts.only(o): merge only the meshes it passes; opts.single: a facade box alone in its material is converted too (so
+// no plain facade program is left beside the merged one); opts.inst: small instanced parts of unpatched materials (a
+// campus's columns, balusters, railings: no instance colours, at most 40k vertices) are baked into the merge too, an
+// instance at a time, so a material's instanced and plain parts are one draw (the stone's ashlar is world-space)
+export function mergeInterior(root, skip = [], skipKeys = [], opts = {}) {
   if (!root) return 0;
   const no = new Set();
   skip.forEach((o) => { if (o && o.isObject3D) o.traverse((c) => no.add(c)); });
@@ -163,8 +167,11 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   const base = THREE.Object3D.prototype.onBeforeRender;
   // facade boxes draw their windows from the box's own size (its model matrix): merged, each vertex carries it instead
   const isFac = (m) => m.userData && m.userData.prog === 'facade' && m.isMeshStandardMaterial;
+  const bake = (o) => opts.inst && o.isInstancedMesh && !o.instanceColor && !o.isBatchedMesh && o.material && !Array.isArray(o.material) && !o.material.userData.patch &&
+    !isFac(o.material) && o.geometry.attributes.position && o.count > 0 && o.count * o.geometry.attributes.position.count <= 40000;
   root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || no.has(o) || o.children.length || Array.isArray(o.material)) return;
+    if (!o.isMesh || (o.isInstancedMesh && !bake(o)) || o.isSkinnedMesh || no.has(o) || o.children.length || Array.isArray(o.material)) return;
+    if (opts.only && !opts.only(o)) return;
     const m = o.material;
     if (!m || m.transparent || m.isShaderMaterial || o.renderOrder || o.onBeforeRender !== base || o.morphTargetInfluences) return;
     if (m.userData && skipKeys.some((k) => (k instanceof RegExp ? k.test(m.userData.key || '') : k === m.userData.key))) return;
@@ -173,7 +180,7 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
     // (a box's or cylinder's face groups only matter to an array of materials, which is left alone above)
     if (!g || !g.attributes.position || Object.keys(g.morphAttributes).length) return;
     if (Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) return;
-    const sig = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return k + a.itemSize + a.array.constructor.name + a.normalized; }).join(',');
+    const sig = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return k + a.itemSize + (o.isInstancedMesh ? 'Float32Arrayfalse' : a.array.constructor.name + a.normalized); }).join(',');
     const key = [m.uuid, sig, o.castShadow, o.receiveShadow, o.frustumCulled, o.layers.mask].join('|');
     if (!by.has(key)) by.set(key, { m, list: [] });
     by.get(key).list.push(o);
@@ -181,11 +188,45 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   let saved = 0;
   const mw = new THREE.Matrix4();
   for (const { m, list } of by.values()) {
-    if (list.length < 2) continue;
     const fac = isFac(m);
+    if (list.length < (fac && opts.single ? 1 : 2)) continue;
     if (fac && list.some((o) => !o.geometry.attributes.normal)) continue;
     const sc = new THREE.Vector3();
-    const geos = list.map((o) => {
+    const im4 = new THREE.Matrix4();
+    const geos = list.flatMap((o) => {
+      if (o.isInstancedMesh) {
+        // every instance written straight into one geometry (positions and normals transformed, the rest copied)
+        const src = o.geometry, n = src.attributes.position.count, N = o.count;
+        const six = src.index ? src.index.array : Array.from({ length: n }, (_, i) => i);
+        const g = new THREE.BufferGeometry();
+        const outA = {};
+        Object.entries(src.attributes).forEach(([k, a]) => { outA[k] = new Float32Array(N * n * a.itemSize); });
+        const ix = new Uint32Array(N * six.length);
+        const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        for (let i = 0; i < N; i++) {
+          o.getMatrixAt(i, im4);
+          mw.multiplyMatrices(inv, o.matrixWorld).multiply(im4);
+          nm.getNormalMatrix(mw);
+          const flip = mw.determinant() < 0;
+          Object.entries(src.attributes).forEach(([k, a]) => {
+            const o3 = outA[k], s = a.itemSize, base = i * n * s;
+            for (let j = 0; j < n; j++) {
+              if (k === 'position' || k === 'normal') {
+                v.fromBufferAttribute(a, j);
+                if (k === 'position') v.applyMatrix4(mw); else v.applyMatrix3(nm).normalize();
+                o3[base + j * 3] = v.x; o3[base + j * 3 + 1] = v.y; o3[base + j * 3 + 2] = v.z;
+              } else for (let c = 0; c < s; c++) o3[base + j * s + c] = a.getComponent(j, c);
+            }
+          });
+          const ib = i * six.length, vb = i * n;
+          for (let j = 0; j < six.length; j += 3) {
+            ix[ib + j] = six[j] + vb; ix[ib + j + 1] = six[flip ? j + 2 : j + 1] + vb; ix[ib + j + 2] = six[flip ? j + 1 : j + 2] + vb;
+          }
+        }
+        Object.entries(src.attributes).forEach(([k, a]) => g.setAttribute(k, new THREE.BufferAttribute(outA[k], a.itemSize)));
+        g.setIndex(new THREE.BufferAttribute(ix, 1));
+        return [g];
+      }
       const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone().setIndex([...Array(o.geometry.attributes.position.count).keys()]);
       g.clearGroups();
       if (fac) {
@@ -225,6 +266,10 @@ export function mergeInterior(root, skip = [], skipKeys = []) {
   }
   return saved;
 }
+
+// an aviation light on a tower top: a red glow a few pixels across at most (the nearest tall tops are a kilometre off), so
+// an octahedron, 8 triangles, not a sphere's 80, sized to cover the same area (hundreds of them at every university)
+export function avGeometry() { return new THREE.OctahedronGeometry(1.25); }
 
 export function canvasTex(w, h, draw, opts = {}) {
   const c = document.createElement('canvas');

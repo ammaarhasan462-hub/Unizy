@@ -3,7 +3,7 @@
 // nearby landmarks (Senate House, UCH, BT Tower, British Museum), the Thames, and the City and the Shard on the horizon.
 import * as THREE from 'three';
 import { MAP_HALF } from './shaders';
-import { baseBox, canvasTex, facadeMaterial, groundBox, leafMaterial, mergeStatic, plainMaterial, rng, roofGeometry, treeGeometry, runGen } from './materials';
+import { baseBox, canvasTex, facadeMaterial, groundBox, leafMaterial, mergeStatic, plainMaterial, rng, roofGeometry, treeGeometry, runGen, avGeometry } from './materials';
 import { buildCityGen } from './city';
 
 const H = MAP_HALF;
@@ -11,6 +11,9 @@ export const riverX = (z) => -2150 + Math.sin(z * 0.00062) * 260 + Math.sin(z * 
 
 // UCL Wilkins building + Main Quad footprint (kept clear for ucl.js)
 const UCL_RECT = [-80, 80, -80, 112];
+// the frontage across Gower Street, kept low and open so the low morning sun reaches the Quad and Portico (the map's
+// buildings there are left out by bake_city.py's keep_out for UCL)
+const SUN_GAP = [-95, 95, 112, 250];
 const inRect = (x, z, r, m = 0) => x > r[0] - m && x < r[1] + m && z > r[2] - m && z < r[3] + m;
 
 function streets(r) {
@@ -49,7 +52,15 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
   const r = rng(1234);
   const group = new THREE.Group();
   // the real Bloomsbury from OpenStreetMap when it has loaded; the hand-built grid below otherwise
-  const keepReal = (x, z) => !inRect(x, z, [-22, 22, -66, 114], 4) && !inRect(x, z, [-67, 67, -28, 114], 4) && !inRect(x, z, [-95, 95, 112, 250], 0);
+  // The map's own UCL lies across Gower Street from the hand-built one (SUN_GAP): bake_city.py leaves out its Wilkins
+  // Building and lodges, and draws the rest (its wings and Gower Street ranges round the real Main Quad, planted and
+  // lit as mapped, with Gower Street's lamps and traffic), but nothing there casts a shadow (shade): at under a degree
+  // of sun, a tree or a range there would shade the Portico. No trees or lamps under the camera's descent over it
+  // (0.57 to 0.66: down from 55 m to the Quad), where a tall plane's crown would fill the screen.
+  const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+  const keepReal = (x, z) => !inRect(x, z, [-22, 22, -66, 114], 4) && !inRect(x, z, [-67, 67, -28, 114], 4) &&
+    !(z > 112 && (seg(x, z, 130, 215, 10, 150) < 28 || seg(x, z, 10, 150, 0, 112) < 20));
+  const shade = (x, z) => !inRect(x, z, SUN_GAP, 0);
   let real = null;
   if (cityData) {
     // the hand-built campus keeps its own ground: the Main Quad's paving, lawns and the Portico's approach
@@ -60,7 +71,7 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
       ctx.fillStyle = '#64843f'; box(-40, 30, -6, 100); box(6, 30, 40, 100);
       ctx.fillStyle = '#c9c1ad'; box(-6, 14, 6, 108);
     };
-    try { real = yield* buildCityGen(cityData, { mobile, H, site: 'ucl', keep: keepReal, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
+    try { real = yield* buildCityGen(cityData, { mobile, H, site: 'ucl', keep: keepReal, shade, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
   yield;
   const { xl, zl } = streets(r);
@@ -232,8 +243,7 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
   const q0 = new THREE.Quaternion();
   const q90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
   // also keep the frontage across Gower Street low and open, so the low morning sun reaches the Quad and Portico
-  const SUNGAP = [-95, 95, 112, 250];
-  const clear = (x, z, m = 4) => !inRect(x, z, UCL_RECT, m) && !inRect(x, z, SUNGAP, 0);
+  const clear = (x, z, m = 4) => !inRect(x, z, UCL_RECT, m) && !inRect(x, z, SUN_GAP, 0);
   const R = mobile ? 1000 : H;
 
   const row = (b, edge, style) => {
@@ -428,7 +438,7 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
   const btb = realBT ? { cx: realBT[0], cz: realBT[1] } : blocks.find((b) => b.landmark === 'bt');
   if (btb) av.push([new THREE.Matrix4().compose(new THREE.Vector3(btb.cx, 183, btb.cz), q0, new THREE.Vector3(1.6, 1.6, 1.6))]);
   const avMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 0.3, 0.15) });
-  inst(new THREE.SphereGeometry(1, 8, 6), avMat, av.map(([m]) => [m, new THREE.Color(1, 1, 1)]), false);
+  inst(avGeometry(), avMat, av.map(([m]) => [m, new THREE.Color(1, 1, 1)]), false);
   const glassy = plainMaterial({ color: '#7f909b', roughness: 0.1, metalness: 0.5 }, 'glassy');
   const shard = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 32, 310, 4, 1), glassy);
   const rs = real && real.landmarks['The Shard'];
