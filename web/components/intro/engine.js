@@ -205,8 +205,9 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       // and the campus outside it: the hand-built exteriors' small parts (Queen Mary's stone dressings, about 100 draw
       // calls; UCL's portico and quad, 47), one mesh per material in the campus's frame. The materials are the same
       // objects, so stoneExterior still finds them by key once the photo-scanned stone loads. Left apart as above. The
-      // facade boxes merge too: each vertex carries its box's size, from which the facade shader draws the windows
-      mergeInterior(ucl.group, [ucl.lib, ...keepApart]);
+      // facade boxes merge too: each vertex carries its box's size, from which the facade shader draws the windows (a
+      // lone box too, so no plain facade program is compiled beside the merged one: Imperial's brick range)
+      mergeInterior(ucl.group, [ucl.lib, ...keepApart], [], { single: true });
       // the furniture (hand-built, and below the scanned pieces) is drawn only near the interior: see NEAR_LAYER
       const furn = [];
       walk(ucl.furn, 0, furn);
