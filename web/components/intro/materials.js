@@ -180,7 +180,7 @@ export function mergeInterior(root, skip = [], skipKeys = [], opts = {}) {
     // (a box's or cylinder's face groups only matter to an array of materials, which is left alone above)
     if (!g || !g.attributes.position || Object.keys(g.morphAttributes).length) return;
     if (Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) return;
-    const sig = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return k + a.itemSize + a.array.constructor.name + a.normalized; }).join(',');
+    const sig = Object.keys(g.attributes).sort().map((k) => { const a = g.attributes[k]; return k + a.itemSize + (o.isInstancedMesh ? 'Float32Arrayfalse' : a.array.constructor.name + a.normalized); }).join(',');
     const key = [m.uuid, sig, o.castShadow, o.receiveShadow, o.frustumCulled, o.layers.mask].join('|');
     if (!by.has(key)) by.set(key, { m, list: [] });
     by.get(key).list.push(o);
@@ -195,17 +195,37 @@ export function mergeInterior(root, skip = [], skipKeys = [], opts = {}) {
     const im4 = new THREE.Matrix4();
     const geos = list.flatMap((o) => {
       if (o.isInstancedMesh) {
-        const out = [];
-        for (let i = 0; i < o.count; i++) {
-          const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone().setIndex([...Array(o.geometry.attributes.position.count).keys()]);
-          g.clearGroups();
+        // every instance written straight into one geometry (positions and normals transformed, the rest copied)
+        const src = o.geometry, n = src.attributes.position.count, N = o.count;
+        const six = src.index ? src.index.array : Array.from({ length: n }, (_, i) => i);
+        const g = new THREE.BufferGeometry();
+        const outA = {};
+        Object.entries(src.attributes).forEach(([k, a]) => { outA[k] = new Float32Array(N * n * a.itemSize); });
+        const ix = new Uint32Array(N * six.length);
+        const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        for (let i = 0; i < N; i++) {
           o.getMatrixAt(i, im4);
           mw.multiplyMatrices(inv, o.matrixWorld).multiply(im4);
-          g.applyMatrix4(mw);
-          if (mw.determinant() < 0) { const ix = g.index.array.slice(); for (let j = 0; j < ix.length; j += 3) { const t = ix[j + 1]; ix[j + 1] = ix[j + 2]; ix[j + 2] = t; } g.setIndex(Array.from(ix)); }
-          out.push(g);
+          nm.getNormalMatrix(mw);
+          const flip = mw.determinant() < 0;
+          Object.entries(src.attributes).forEach(([k, a]) => {
+            const o3 = outA[k], s = a.itemSize, base = i * n * s;
+            for (let j = 0; j < n; j++) {
+              if (k === 'position' || k === 'normal') {
+                v.fromBufferAttribute(a, j);
+                if (k === 'position') v.applyMatrix4(mw); else v.applyMatrix3(nm).normalize();
+                o3[base + j * 3] = v.x; o3[base + j * 3 + 1] = v.y; o3[base + j * 3 + 2] = v.z;
+              } else for (let c = 0; c < s; c++) o3[base + j * s + c] = a.getComponent(j, c);
+            }
+          });
+          const ib = i * six.length, vb = i * n;
+          for (let j = 0; j < six.length; j += 3) {
+            ix[ib + j] = six[j] + vb; ix[ib + j + 1] = six[flip ? j + 2 : j + 1] + vb; ix[ib + j + 2] = six[flip ? j + 1 : j + 2] + vb;
+          }
         }
-        return out;
+        Object.entries(src.attributes).forEach(([k, a]) => g.setAttribute(k, new THREE.BufferAttribute(outA[k], a.itemSize)));
+        g.setIndex(new THREE.BufferAttribute(ix, 1));
+        return [g];
       }
       const g = o.geometry.index ? o.geometry.clone() : o.geometry.clone().setIndex([...Array(o.geometry.attributes.position.count).keys()]);
       g.clearGroups();
