@@ -8,7 +8,7 @@ import { atmo } from './atmo';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTex, leafMaterial, plainMaterial, rng, runGen, treeGeometry, treeLevels, baseBox, groundBox } from './materials';
 import { buildBridges } from './bridges';
-import { streetScene } from './street';
+import { streetScene, vehR } from './street';
 
 // set by the engine: shadowPending() is true when the sun's shadow map is redrawn at the next render (the tiled
 // instances then give their casting levels every cell in range, in view or not)
@@ -1763,12 +1763,20 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       b.cells.forEach((c) => {
         const lo = new THREE.Vector3(Infinity, Infinity, Infinity), hi = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
         let rad = 0;
-        c.its.forEach(([mm, cl], i) => {
+        c.its.forEach(([mm, cl, mv], i) => {
           mm.toArray(srcM, (s + i) * 16);
           if (srcC) { if (cl) cl.toArray(srcC, (s + i) * 3); else srcC.fill(1, (s + i) * 3, (s + i) * 3 + 3); }
           mm.decompose(pos, qq, sc);
           pos.add(gs.center.clone().multiply(sc).applyQuaternion(qq));
           lo.min(pos); hi.max(pos);
+          // the moving traffic (street.js): its motion in the matrix's bottom row (atmo.js), and its whole way in the
+          // cell's bounds
+          if (mv) {
+            srcM[(s + i) * 16 + 3] = mv[0]; srcM[(s + i) * 16 + 7] = mv[1]; srcM[(s + i) * 16 + 11] = mv[2];
+            const e = mm.elements, l = Math.hypot(e[0], e[1], e[2]) || 1;
+            pos.x += (e[0] / l) * mv[1]; pos.y += (e[1] / l) * mv[1]; pos.z += (e[2] / l) * mv[1];
+            lo.min(pos); hi.max(pos);
+          }
           rad = Math.max(rad, gs.radius * Math.max(sc.x, sc.y, sc.z));
         });
         const sph = new THREE.Sphere(lo.clone().add(hi).multiplyScalar(0.5), lo.distanceTo(hi) / 2 + rad);
@@ -1845,7 +1853,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const toPx = (x, z) => [(x + H) * k, (z + H) * k];
   const poly = (ctx, rings) => { ctx.beginPath(); rings.forEach((rr) => rr.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); })); ctx.closePath(); };
   const line = (ctx, pts) => { ctx.beginPath(); pts.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); };
-  const roads = data.r.map(([cls, w, br, f, ow]) => ({ cls, w, br, ow: !!ow, pts: dec(f) }));
+  // (bl: the bus lanes' kerbs, 1 the left of the points' direction, 2 the right)
+  const roads = data.r.map(([cls, w, br, f, ow, bl]) => ({ cls, w, br, ow: !!ow, bl: bl || 0, pts: dec(f) }));
   const areas = data.a.map(([kind, of, ...hf]) => ({ kind, rings: [dec(of), ...hf.map(dec)] }));
   const AC = ['#2c3f46', '#6f8c47', '#5f8a45', '#3f5a2c', '#3e4043', '#6d665c', '#b3ac9e'];
   const mapTex = canvasTex(S, S, () => {});
@@ -1887,6 +1896,22 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       ctx.lineWidth = Math.max(1, 0.15 * k); ctx.setLineDash([4.5 * k, 4.5 * k]); line(ctx, rd.pts); ctx.stroke();
     });
     ctx.setLineDash([]);
+    // the bus lanes: London's red surface along the kerb (3 m), its wide solid white line on the traffic side
+    {
+      // the polyline moved d metres to its left (of the points' direction; the left of heading (dx, dz) is (dz, -dx))
+      const side = (pts, d) => pts.map(([x, z], i) => {
+        const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)];
+        const L = Math.hypot(bx - ax, bz - az) || 1;
+        return [x + ((bz - az) / L) * d, z - ((bx - ax) / L) * d];
+      });
+      roads.filter((rd) => rd.bl && rd.cls <= 2 && !rd.br && rd.w >= 7).forEach((rd) => {
+        [1, 2].filter((b) => rd.bl & b).forEach((b) => {
+          const sg = b === 1 ? 1 : -1, o = rd.w / 2 - 1.6;
+          ctx.strokeStyle = '#7c2b26'; ctx.lineWidth = 3.0 * k; line(ctx, side(rd.pts, sg * o)); ctx.stroke();
+          ctx.strokeStyle = 'rgba(232,229,218,.85)'; ctx.lineWidth = Math.max(1, 0.25 * k); line(ctx, side(rd.pts, sg * (o - 1.6))); ctx.stroke();
+        });
+      });
+    }
     yield;
     // railways
     (data.rl || []).forEach((f) => { const pts = dec(f); ctx.strokeStyle = '#5b5248'; ctx.lineWidth = 5 * k; line(ctx, pts); ctx.stroke(); ctx.strokeStyle = 'rgba(160,160,165,.6)'; ctx.lineWidth = Math.max(1, 0.4 * k); line(ctx, pts); ctx.stroke(); });
@@ -2148,7 +2173,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
 
   yield;
   // ---------------------------------------------------------------- traffic on the main roads
-  const trafficU = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() } };
+  const trafficU = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uVehR: { value: vehR(mobile) } };
   {
     const P = [], UV = [], I = [];
     let off = 0;
@@ -2173,7 +2198,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
       g.setIndex(I);
       const TV = 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }';
-      const TF = `uniform float uTime; uniform vec3 uCam; varying vec2 vUv; varying vec3 vW;
+      const TF = `uniform float uTime; uniform vec3 uCam; uniform float uVehR; varying vec2 vUv; varying vec3 vW;
         float th(float n){ return fract(sin(n) * 43758.5453); }
         void main(){
           float L = vUv.x, a = vUv.y;
@@ -2183,8 +2208,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
           float d2 = exp(-pow((fract(s2) - 0.5) * 26.0, 2.0)) * step(0.5, th(floor(s2) * 1.3));
           vec3 c = vec3(1.7, 1.55, 1.35) * d1 * l1 * 3.0 + vec3(1.9, 0.12, 0.06) * d2 * l2 * 2.4;
           c *= smoothstep(7000.0, 1200.0, length(vW - uCam));
-          // from low down the streets near the campus have their vehicles (street.js): the streaks fade out there
-          c *= 1.0 - smoothstep(180.0, 100.0, uCam.y) * smoothstep(1000.0, 700.0, length(vW.xz));
+          // the streets near the campus have their vehicles, moving (street.js), out to uVehR from it: the streaks fade
+          // out wherever those are drawn with their lights (600 m from the camera)
+          c *= 1.0 - smoothstep(uVehR, uVehR - 120.0, length(vW.xz)) * smoothstep(600.0, 450.0, length(vW - uCam));
           gl_FragColor = vec4(c, 1.0);
         }`;
       const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: TV, fragmentShader: TF, uniforms: trafficU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));

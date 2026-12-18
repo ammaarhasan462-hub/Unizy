@@ -1525,6 +1525,48 @@ def bake(site):
     stop_pts, sig_pts = [], []
     lim = DETAIL + 200
 
+    def bus_lanes(t, one):
+        # which kerbs of a way have a bus lane (London's are by the kerb): 1 its left (the way's direction), 2 its right.
+        # From busway=lane (and :left, :right, :both), else the psv or bus lane counts, else the per-lane lists
+        # (bus:lanes / psv:lanes, listed left to right; the backward list's leftmost lane is the way's right kerb)
+        bl = 0
+        lane = ('lane', 'opposite_lane')
+        if t.get('busway') in lane:
+            bl |= 1 if one else 3
+        if t.get('busway:both') in lane:
+            bl |= 3
+        if t.get('busway:left') in lane:
+            bl |= 1
+        if t.get('busway:right') in lane:
+            bl |= 2
+        if bl:
+            return bl
+        def n(k):
+            try:
+                return int(float(t.get(k, '0').split(';')[0]))
+            except ValueError:
+                return 0
+        if n('lanes:bus:forward') or n('lanes:psv:forward'):
+            bl |= 1
+        if n('lanes:bus:backward') or n('lanes:psv:backward'):
+            bl |= 2
+        if not bl:
+            c = max(n('lanes:bus'), n('lanes:psv'))
+            if c:
+                bl = 1 if one or c == 1 else 3
+        des = ('designated', 'yes')
+        for pre in ('bus:lanes', 'psv:lanes'):
+            for suf, back in (('', False), (':forward', False), (':backward', True)):
+                v = t.get(pre + suf)
+                if not v:
+                    continue
+                ls = v.split('|')
+                if ls[0] in des:
+                    bl |= 2 if back else 1
+                elif len(ls) > 1 and ls[-1] in des and one and not back:
+                    bl |= 2
+        return bl
+
     def clip_line(pts):
         out, cur = [], []
         for p in pts:
@@ -1624,7 +1666,13 @@ def bake(site):
                 ow = t.get('oneway', 'yes' if t.get('junction') in ('roundabout', 'circular') else 'no')
                 if ow == '-1':
                     seg = seg[::-1]
-                roads.append([CLS.get(hw.replace('_link', ''), 2), round(w, 1), 1 if t.get('bridge') == 'yes' else 0, flat(seg)] + ([1] if ow in ('yes', '1', 'true', '-1') else []))
+                one = ow in ('yes', '1', 'true', '-1')
+                bl = bus_lanes(t, one)
+                if ow == '-1':
+                    bl = ((bl & 1) << 1) | ((bl & 2) >> 1)
+                # bus lanes carry a sixth element (then the fifth is always there): 1 on the left kerb (of the points'
+                # direction), 2 on the right, 3 both
+                roads.append([CLS.get(hw.replace('_link', ''), 2), round(w, 1), 1 if t.get('bridge') == 'yes' else 0, flat(seg)] + ([1 if one else 0, bl] if bl else [1] if one else []))
         elif t.get('railway') in ('rail', 'subway', 'light_rail') and t.get('tunnel') != 'yes' and t.get('layer', '0')[:1] != '-':
             for seg in clip_line(ring_pts(el['geometry'], fr)):
                 rails.append(flat(dp(seg, 0.5)))
@@ -1756,7 +1804,7 @@ def bake(site):
     p = os.path.join(OUT, f'{site}.json')
     with open(p, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
-    rep = {'site': site, 'buildings': len(out_b), 'heights': stats, 'styles': style_n, 'roads': len(roads), 'areas': len(areas), 'rails': len(rails),
+    rep = {'site': site, 'buildings': len(out_b), 'heights': stats, 'styles': style_n, 'roads': len(roads), 'bus_lanes': sum(1 for r in roads if len(r) > 5), 'areas': len(areas), 'rails': len(rails),
            'trees': len(trees) // 3, 'tree_forms': {k: tree_kind.count(k) for k in sorted(set(tree_kind))}, 'shop_points': len(shop_pts), 'shopfronts': sf_n, 'eras': era_n, 'era_by': era_how, 'fronts': ef_n, 'shopfront_fill': sf_fill, 'skyline': len(sky), 'river_polys': len(water), 'docks': len(docks) // 2, 'outer_docks': len(odocks), 'piers': len(piers), 'foreshore': [sum(1 for f in shore if f[0] == k) for k in (1, 2, 3)], 'lock_gates': len(locks) // 3, 'bus_stops': [len(stops), sum(1 for p in stops if p[2] & 1)], 'signals': len(sigs), 'canal_runs': [len(canals), round(sum(math.hypot(c[i + 2] - c[i], c[i + 3] - c[i + 1]) for c in canals for i in range(1, len(c) - 3, 2)) / 10)], 'river_pts': sum(len(o) + sum(len(hh) for hh in hs) for o, hs in water), 'bridges': bnames, 'landmarks': landmarks, 'bytes': os.path.getsize(p), **info}
     print(json.dumps(rep, indent=1))
     return rep

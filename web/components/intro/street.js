@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { plainMaterial, rng } from './materials';
+import { atmo } from './atmo';
 
 // a box [x0, x1] x [y0, y1] x [z0, z1] with only the faces named (BoxGeometry's order: px nx py ny pz nz)
 function part(x0, x1, y0, y1, z0, z1, faces = 'px nx py pz nz') {
@@ -77,6 +78,9 @@ function shelterGeos() {
   return { frame, glass };
 }
 
+// how far from the campus the traffic goes
+export const vehR = (mobile) => (mobile ? 550 : 850);
+
 export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }) {
   const R = rng(seed);
   const m4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -101,7 +105,7 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     if (rd.cls > 2 || rd.br) return;
     for (let i = 1; i < rd.pts.length; i++) {
       const [ax, az] = rd.pts[i - 1], [bx, bz] = rd.pts[i], L = Math.hypot(bx - ax, bz - az);
-      if (L > 0.5) segs.push({ ri, cls: rd.cls, w: rd.w, ow: rd.ow, ax, az, bx, bz, L, dx: (bx - ax) / L, dz: (bz - az) / L });
+      if (L > 0.5) segs.push({ ri, cls: rd.cls, w: rd.w, ow: rd.ow, bl: rd.bl || 0, ax, az, bx, bz, L, dx: (bx - ax) / L, dz: (bz - az) / L });
     }
   });
   const G = 50, grid = new Map();
@@ -141,37 +145,51 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     car: { len: 4.4, h: 1.48, w: 1.8, col: () => CAR[Math.floor(R() * CAR.length)] },
     van: { len: 5.3, h: 2.3, w: 2.0, col: () => (R() < 0.7 ? '#eceae4' : CAR[Math.floor(R() * CAR.length)]) },
   };
-  const VEH_R = mobile ? 550 : 850;
+  const VEH_R = vehR(mobile);
   let nVeh = 0;
-  // a vehicle of kind k centred at (x, z), heading (dx, dz); lights: true at dawn for the traffic, false parked
-  const place = (k, x, z, dx, dz, lights = true) => {
+  // a vehicle of kind k centred at (x, z), heading (dx, dz); lights: true at dawn for the traffic, false parked.
+  // mv: for the traffic that moves, its motion [speed, span, phase] (atmo.js: every part of it, its lights too, slides
+  // along the heading by the same rule); then it takes no room (its lane is booked whole) and len and col are given
+  const place = (k, x, z, dx, dz, lights = true, mv = null, len0 = 0, col = null, taxi = null) => {
     const K = kinds[k];
-    if (Math.hypot(x, z) > VEH_R || !keep(x, z)) return false;
-    const cs = cellsOf(x, z, dx, dz, K.len + 0.8, K.w);
-    if (cs.some((c) => occ.has(c))) return false;
-    cs.forEach((c) => occ.add(c));
-    const ang = Math.atan2(-dz, dx), len = K.len * (0.96 + R() * 0.08);
-    const c = new THREE.Color(K.col());
+    if (!mv) {
+      if (Math.hypot(x, z) > VEH_R || !keep(x, z)) return false;
+      const cs = cellsOf(x, z, dx, dz, K.len + 0.8, K.w);
+      if (cs.some((c) => occ.has(c))) return false;
+      cs.forEach((c) => occ.add(c));
+    }
+    const ang = Math.atan2(-dz, dx), len = len0 || K.len * (0.96 + R() * 0.08);
+    const c = new THREE.Color(col || K.col());
     const M = at(x, 0, z, ang, len, K.h, K.w);
-    (k === 'bus' ? busB : carB).push([M, c]);
-    (k === 'bus' ? busG : carG).push([M, new THREE.Color(k === 'bus' ? '#2e2f33' : '#3a3d42')]);
+    (k === 'bus' ? busB : carB).push([M, c, mv]);
+    (k === 'bus' ? busG : carG).push([M, new THREE.Color(k === 'bus' ? '#2e2f33' : '#3a3d42'), mv]);
     // a cab for hire shows its amber TAXI sign
-    if (k === 'cab' && lights && R() < 0.6) warmGlow.push([at(x + dx * len * 0.08, K.h + 0.06, z + dz * len * 0.08, ang, 0.14, 0.06, 0.32), null]);
+    if (k === 'cab' && lights && (taxi ?? R() < 0.6)) warmGlow.push([at(x + dx * len * 0.08, K.h + 0.06, z + dz * len * 0.08, ang, 0.14, 0.06, 0.32), null, mv]);
     if (lights) {
       const hy = k === 'bus' ? 0.75 : 0.62;
-      warmGlow.push([at(x + dx * (len / 2 + 0.02), hy, z + dz * (len / 2 + 0.02), ang, 0.05, 0.09, K.w * 0.42), null]);
-      redGlow.push([at(x - dx * (len / 2 + 0.02), hy + 0.12, z - dz * (len / 2 + 0.02), ang, 0.05, 0.08, K.w * 0.44), null]);
+      warmGlow.push([at(x + dx * (len / 2 + 0.02), hy, z + dz * (len / 2 + 0.02), ang, 0.05, 0.09, K.w * 0.42), null, mv]);
+      redGlow.push([at(x - dx * (len / 2 + 0.02), hy + 0.12, z - dz * (len / 2 + 0.02), ang, 0.05, 0.08, K.w * 0.44), null, mv]);
     }
     nVeh++;
     return true;
   };
+  const pickNoBus = () => { const v = R(); return v < 0.34 ? 'cab' : v < 0.48 ? 'van' : 'car'; };
   const pick = (pBus) => { const v = R(); return v < pBus ? 'bus' : v < pBus + 0.3 ? 'cab' : v < pBus + 0.3 + 0.12 ? 'van' : 'car'; };
   // the kerb lane's offset from the centre line, for a road w metres wide (both ways: half each)
   const laneOff = (w) => Math.max(1.4, w / 4);
   // a road's lanes: [direction along the segment (1 or -1), offset to the left of the travel direction]. Two-way: one
   // lane each way; one-way (the bake's fifth element, points in the direction of travel): both lanes along it, or one
   // down the middle of a narrow street
-  const lanes = (s) => (!s.ow ? [[1, laneOff(s.w)], [-1, laneOff(s.w)]] : s.w < 8 ? [[1, 0]] : [[1, laneOff(s.w)], [1, -laneOff(s.w)]]);
+  // A kerb with a bus lane (the bake's bl: 1 the left of the points' direction, 2 the right) has it 1.6 m in from the
+  // kerb (city.js paints it), and its general lane 3.2 m further in; a road too narrow for both has no bus lane here
+  const busOff = (w) => w / 2 - 1.6;
+  const hasBus = (s, b) => (s.bl & b) && busOff(s.w) >= 4.6;
+  // (which kerb a lane [direction, offset] keeps to: its left, along the points or against them)
+  const kerbOf = (s, sg, off) => (s.ow ? (off > 0 ? 1 : off < 0 ? 2 : 0) : sg > 0 ? 1 : 2);
+  const lanes = (s) => (!s.ow ? [[1, laneOff(s.w)], [-1, laneOff(s.w)]] : s.w < 8 ? [[1, 0]] : [[1, laneOff(s.w)], [1, -laneOff(s.w)]])
+    .map(([sg, off]) => (off && hasBus(s, kerbOf(s, sg, off)) ? [sg, Math.sign(off) * Math.min(Math.abs(off), busOff(s.w) - 3.2)] : [sg, off]));
+  // the bus lanes, as lanes [direction, offset, true]
+  const busLanes = (s) => (!s.ow ? [[1, 1], [-1, 2]] : [[1, 1], [1, 2]]).filter(([, b]) => hasBus(s, b)).map(([sg, b]) => [sg, (s.ow && b === 2 ? -1 : 1) * busOff(s.w), true]);
   // buses waiting at about a third of the stops, in the kerb lane, their doors at the pole
   let nBusStop = 0;
   const shelters = [];
@@ -194,7 +212,8 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
       shelters.push([at(sx, 0, sz, ang, 1, 1, 1), new THREE.Color('#ffffff')]);
     }
     if (s.cls <= 2 && R() < 0.38) {
-      const off = laneOff(s.w), hx = s.ow ? s.dx : dx, hz = s.ow ? s.dz : dz;
+      // (in the bus lane, where that kerb has one)
+      const off = hasBus(s, side >= 0 ? 1 : 2) ? busOff(s.w) : laneOff(s.w), hx = s.ow ? s.dx : dx, hz = s.ow ? s.dz : dz;
       // (dz, -dx) * off is the lane on the stop's side either way
       const bx = px + dz * off - hx * (kinds.bus.len / 2 - 1.2), bz = pz - dx * off - hz * (kinds.bus.len / 2 - 1.2);
       if (place('bus', bx, bz, hx, hz)) nBusStop++;
@@ -226,18 +245,66 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
       });
     });
   });
-  // the moving traffic, caught where it is: sparse at dawn, along the main roads' lanes
-  segs.forEach((s) => {
-    if (s.cls > 1) return;
-    lanes(s).forEach(([sg, off]) => {
+  // the moving traffic: sparse at dawn, along the main roads' lanes. Each road is cut into straight runs (its points
+  // within 0.8 m of the chord), and each lane of a run into the stretches free of the stopped vehicles (queues, buses
+  // at stops), the campus and the edge of the scene. Along a stretch the traffic is a pattern of a few vehicles that
+  // repeats every P metres (at most 160: a 200 m cell's bounds take in a vehicle's whole way), all at one speed: each
+  // vehicle drives P metres and then its copy in the next P takes over where it left, so they only appear at the
+  // stretch's start (a junction, the back of a queue) and leave at its end
+  let nMoving = 0;
+  const runs = [], booked = [];
+  roads.forEach((rd) => {
+    if (rd.cls > 1 || rd.br) return;
+    const p = rd.pts;
+    const off = (i0, i1, i) => { const [ax, az] = p[i0], [bx, bz] = p[i1], L = Math.hypot(bx - ax, bz - az) || 1; return Math.abs((p[i][0] - ax) * (bz - az) - (p[i][1] - az) * (bx - ax)) / L; };
+    let i0 = 0;
+    while (i0 < p.length - 1) {
+      let i1 = i0 + 1;
+      for (; i1 + 1 < p.length; i1++) { let ok = true; for (let i = i0 + 1; i <= i1; i++) if (off(i0, i1 + 1, i) > 0.8) { ok = false; break; } if (!ok) break; }
+      const [ax, az] = p[i0], [bx, bz] = p[i1], L = Math.hypot(bx - ax, bz - az);
+      if (L > 30) runs.push({ cls: rd.cls, w: rd.w, ow: rd.ow, bl: rd.bl || 0, ax, az, dx: (bx - ax) / L, dz: (bz - az) / L, L });
+      i0 = i1;
+    }
+  });
+  runs.forEach((s) => {
+    [...lanes(s), ...busLanes(s)].forEach(([sg, off, bus]) => {
       const dx = s.dx * sg, dz = s.dz * sg;
-      for (let a = R() * 60; a < s.L; a += 40 + R() * 70) {
-        const t = sg > 0 ? a : s.L - a;
-        const x = s.ax + s.dx * t + dz * off, z = s.az + s.dz * t - dx * off;
-        place(pick(s.cls === 0 ? 0.16 : 0.08), x, z, dx, dz);
+      const x0 = (sg > 0 ? s.ax : s.ax + s.dx * s.L) + dz * off, z0 = (sg > 0 ? s.az : s.az + s.dz * s.L) - dx * off;
+      // (along its centre line: the stopped vehicles in it take the cells it crosses)
+      const free = (a) => { const x = x0 + dx * a, z = z0 + dz * a; return Math.hypot(x, z) < VEH_R && keep(x, z) && !cellsOf(x, z, dx, dz, 2.4, 0).some((c) => occ.has(c)); };
+      const spans = [];
+      let a0 = -1;
+      for (let a = 2; a <= s.L - 2; a += 2) {
+        if (free(a)) { if (a0 < 0) a0 = a; } else if (a0 >= 0) { spans.push([a0, a - 2]); a0 = -1; }
       }
+      if (a0 >= 0) spans.push([a0, s.L - 2]);
+      spans.forEach(([b0, b1]) => {
+        // the vehicles' centres keep 5.5 m inside the stretch (half the longest)
+        const F = b1 - b0 - 11;
+        if (F < 24) return;
+        // book the lane whole, for the parked cars (not for the other lanes: the cells are coarser than the gap between
+        // two lanes on a slant, and crossing traffic at a junction is traffic)
+        for (let a = b0; a <= b1; a += 1.5) cellsOf(x0 + dx * a, z0 + dz * a, dx, dz, 1.6, 0).forEach((c) => booked.push(c));
+        const m = Math.ceil(F / 160), P = F / m;
+        // (a bus lane: its buses and cabs, further apart and a little slower)
+        const n = Math.max(1, Math.min(Math.floor(P / 15), Math.round(P / (bus ? 110 + R() * 120 : 40 + R() * 70))));
+        const v = (bus ? 7 : s.cls === 0 ? 9.5 : 8) * (0.85 + R() * 0.3);
+        const ph0 = R() * P;
+        // the pattern: its vehicles, evenly spaced (15 m at least, centre to centre), the same in every P
+        const pat = [];
+        for (let i = 0; i < n; i++) {
+          // (the buses keep to the bus lane, where that kerb has one)
+          const k = bus ? (R() < 0.7 ? 'bus' : 'cab') : hasBus(s, kerbOf(s, sg, off)) ? pickNoBus() : pick(s.cls === 0 ? 0.16 : 0.08), K = kinds[k];
+          pat.push({ k, len: K.len * (0.96 + R() * 0.08), col: K.col(), taxi: R() < 0.6, ph: (ph0 + (i * P) / n) % P });
+        }
+        for (let j = 0; j < m; j++) {
+          const a = b0 + 5.5 + j * P;
+          pat.forEach((q) => { if (place(q.k, x0 + dx * a, z0 + dz * a, dx, dz, true, [v, P, q.ph], q.len, q.col, q.taxi)) nMoving++; });
+        }
+      });
     });
   });
+  booked.forEach((c) => occ.add(c));
   // parked along the kerbs of the side streets near the campus (no lights)
   const PARK_R = mobile ? 330 : 520;
   let nParked = 0;
@@ -259,7 +326,8 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
   });
   // ---------------------------------------------------------------- the families
   const car = carGeos(), bus = busGeos(), sh = shelterGeos();
-  const glow = (c) => new THREE.MeshBasicMaterial({ color: c });
+  // (the glows have the haze, and move with the traffic: atmo.js)
+  const glow = (c) => atmo(new THREE.MeshBasicMaterial({ color: c }));
   // an octahedron on its 6 corners (the glows are unlit: no normals)
   const oct = new THREE.BufferGeometry();
   oct.setAttribute('position', new THREE.Float32BufferAttribute([1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1], 3));
@@ -282,12 +350,16 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     { key: 'carglass', geo: car.glass, mat: glass, list: carG, far: VF * 0.8 },
     { key: 'shelter', geo: sh.frame, mat: steel, list: shelters, far: 450 },
     { key: 'shglass', geo: sh.glass, mat: glass, list: shelters.map(([m]) => [m, new THREE.Color('#5d6a70')]), far: 450 },
-    { key: 'warm', geo: oct, mat: glow(new THREE.Color(3.4, 2.5, 1.5)), list: warmGlow, far: 600 },
-    { key: 'cool', geo: oct, mat: glow(new THREE.Color(2.4, 2.6, 3.0)), list: coolGlow, far: 600 },
-    { key: 'red', geo: oct, mat: glow(new THREE.Color(5.0, 0.3, 0.15)), list: redGlow, far: 600 },
+    // the glows, warm (lanterns, headlamps, TAXI signs), cool (the main roads' LED heads) and red (tail lamps): one
+    // family, their colours per instance, so one draw call, not three
+    { key: 'glow', geo: oct, mat: glow(new THREE.Color(1, 1, 1)), list: [
+      ...warmGlow.map(([m, , mv]) => [m, new THREE.Color(3.4, 2.5, 1.5), mv]),
+      ...coolGlow.map(([m, , mv]) => [m, new THREE.Color(2.4, 2.6, 3.0), mv]),
+      ...redGlow.map(([m, , mv]) => [m, new THREE.Color(5.0, 0.3, 0.15), mv]),
+    ], far: 600 },
   ];
-  // (the plain families carry a colour each, so they share the chimneys' program: instancing with colours; the glows
-  // none, as the campuses' lamp heads. Nothing here casts a shadow)
+  // (the plain families carry a colour each, so they share the chimneys' program: instancing with colours. Nothing
+  // here casts a shadow)
   fams.forEach((f) => { f.cast = false; });
-  return { fams, log: { lamps: heritage.length + column.length, vehicles: nVeh, atStops: nBusStop, queued: nQueued, parked: nParked, shelters: shelters.length } };
+  return { fams, log: { lamps: heritage.length + column.length, vehicles: nVeh, moving: nMoving, atStops: nBusStop, queued: nQueued, parked: nParked, shelters: shelters.length } };
 }

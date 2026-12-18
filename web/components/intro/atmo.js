@@ -129,7 +129,34 @@ export const ATMO = {
   uIndoor: { value: 0 },
   uIndoorCol: { value: new THREE.Color(0.03, 0.022, 0.014) },
   uIndoorDensity: { value: 0.02 },
+  // seconds, for the traffic that moves (see MOVE_GLSL)
+  uMoveT: { value: 0 },
 };
+
+// The street's moving vehicles (street.js) carry their motion in their instance matrix's bottom row, which an affine
+// transform leaves 0, 0, 0: [speed (m/s), span (m), phase (m)]. Each slides along its own +x axis, span metres from
+// where it was placed and back to the start, as one of a lane's repeating pattern (so its copy in the next span takes
+// over where it leaves). Every instanced haze program runs this (one program per feature set, as before): a matrix
+// with a zero bottom row is left as it was. The row is cleared before three.js uses the matrix (its w).
+const MOVE_GLSL = /* glsl */ `uniform float uMoveT;
+void main() {
+#ifdef USE_INSTANCING
+  mat4 instM = instanceMatrix;
+  if (instM[1][3] > 0.0) instM[3].xyz += normalize(instM[0].xyz) * mod(instM[2][3] + instM[0][3] * uMoveT, instM[1][3]);
+  instM[0][3] = 0.0; instM[1][3] = 0.0; instM[2][3] = 0.0;
+  #define instanceMatrix instM
+#endif`;
+
+// The moving traffic for a material without haze that draws the scene again (the ambient occlusion's normals and depth,
+// the close-ups' depth of field), so the vehicles are where they are drawn
+export function moving(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uMoveT = ATMO.uMoveT;
+    shader.vertexShader = shader.vertexShader.replace('void main() {', MOVE_GLSL);
+  };
+  material.customProgramCacheKey = () => 'move';
+  return material;
+}
 
 // Adds sky-coloured, sun-tinted aerial perspective (instead of flat fog) to a three.js material.
 export function atmo(material) {
@@ -137,6 +164,7 @@ export function atmo(material) {
     Object.assign(shader.uniforms, ATMO);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAtmoW;')
+      .replace('void main() {', MOVE_GLSL)
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
