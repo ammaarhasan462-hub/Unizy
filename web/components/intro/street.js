@@ -350,12 +350,16 @@ export function streetScene({ roads, lamps, stops, signals, keep, mobile, seed }
     { key: 'carglass', geo: car.glass, mat: glass, list: carG, far: VF * 0.8 },
     { key: 'shelter', geo: sh.frame, mat: steel, list: shelters, far: 450 },
     { key: 'shglass', geo: sh.glass, mat: glass, list: shelters.map(([m]) => [m, new THREE.Color('#5d6a70')]), far: 450 },
-    { key: 'warm', geo: oct, mat: glow(new THREE.Color(3.4, 2.5, 1.5)), list: warmGlow, far: 600 },
-    { key: 'cool', geo: oct, mat: glow(new THREE.Color(2.4, 2.6, 3.0)), list: coolGlow, far: 600 },
-    { key: 'red', geo: oct, mat: glow(new THREE.Color(5.0, 0.3, 0.15)), list: redGlow, far: 600 },
+    // the glows, warm (lanterns, headlamps, TAXI signs), cool (the main roads' LED heads) and red (tail lamps): one
+    // family, their colours per instance, so one draw call, not three
+    { key: 'glow', geo: oct, mat: glow(new THREE.Color(1, 1, 1)), list: [
+      ...warmGlow.map(([m, , mv]) => [m, new THREE.Color(3.4, 2.5, 1.5), mv]),
+      ...coolGlow.map(([m, , mv]) => [m, new THREE.Color(2.4, 2.6, 3.0), mv]),
+      ...redGlow.map(([m, , mv]) => [m, new THREE.Color(5.0, 0.3, 0.15), mv]),
+    ], far: 600 },
   ];
-  // (the plain families carry a colour each, so they share the chimneys' program: instancing with colours; the glows
-  // none, as the campuses' lamp heads. Nothing here casts a shadow)
+  // (the plain families carry a colour each, so they share the chimneys' program: instancing with colours. Nothing
+  // here casts a shadow)
   fams.forEach((f) => { f.cast = false; });
   return { fams, log: { lamps: heritage.length + column.length, vehicles: nVeh, moving: nMoving, atStops: nBusStop, queued: nQueued, parked: nParked, shelters: shelters.length } };
 }
