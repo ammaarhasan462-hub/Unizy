@@ -11,7 +11,7 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { makeNoise3D } from './noise';
 import { CLOUD_BOTTOM, CLOUD_FS, CLOUD_TOP, QUAD_VS } from './shaders';
-import { ATMO, makeSky, SUN_DIR, sunTransmittance } from './atmo';
+import { ATMO, makeSky, moving, SUN_DIR, sunTransmittance } from './atmo';
 import { canvasTex, mergeInterior, runGen } from './materials';
 import { buildLondonGen } from './london';
 import { buildUCL, tickLibrary } from './ucl';
@@ -304,6 +304,8 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       gtao = new GTAOPass(scene, camera, 4, 4);
       gtao.output = GTAOPass.OUTPUT.Default;
       gtao.blendIntensity = 0.85;
+      // (its normals and depth see the moving traffic where it is drawn)
+      if (gtao.normalMaterial) moving(gtao.normalMaterial);
       composer.addPass(gtao);
     } catch (e) { gtao = null; }
   }
@@ -311,6 +313,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   setAO(3, 2);
   const bokeh = new BokehPass(scene, camera, { focus: 1.0, aperture: 0.004, maxblur: 0.012 });
   bokeh.enabled = false;
+  if (bokeh.materialDepth) moving(bokeh.materialDepth);
   composer.addPass(bokeh);
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), mobile ? 0.3 : 0.38, 0.6, 0.95);
   composer.addPass(bloom);
@@ -666,6 +669,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     sun.intensity = 2.2 * (1 - inside);
     renderer.toneMappingExposure = lerp(lerp(0.5, 1.08, ss(0.24, 0.4, p)), 1.6, inside) * lerp(1, 0.85, ss(0.86, 1, p));
     london.trafficU.uTime.value = time;
+    ATMO.uMoveT.value = time;
     london.trafficU.uCam.value.copy(camera.position);
     if (london.avMat) london.avMat.color.setRGB(6 * (0.15 + 0.85 * (Math.sin(time * 3) > 0.6 ? 1 : 0)), 0.3, 0.15);
     // Imperial's exam hall looks out through glass at the floodlit tower, so the floodlights stay on
