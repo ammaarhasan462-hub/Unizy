@@ -539,8 +539,8 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   };
   const roofGeom = roofGeometry();
   // a building on its mapped outline ([x, z, x, z, ...] rings, the first the outer, the rest courtyards): walls from
-  // 0 to h, uv in metres along and up them over (uS, vS), and a flat roof
-  const prism = (rings, h, wallMat, roofMat, uS, vS) => {
+  // 0 to h, uv in metres along and up them over (uS, vS) (v within an atlas's strip st: [v0, height]), and a flat roof
+  const prism = (rings, h, wallMat, roofMat, uS, vS, st = [0, 1]) => {
     const p = [], nn = [], uv = [], ix = [];
     rings.forEach((f, ri) => {
       const rr = []; for (let i = 0; i < f.length; i += 2) rr.push([f[i], f[i + 1]]);
@@ -554,7 +554,8 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
         const nx = (sg * (z1 - z0)) / L, nz = (-sg * (x1 - x0)) / L, b = p.length / 3;
         p.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, h, z0);
         for (let k = 0; k < 4; k++) nn.push(nx, 0, nz);
-        uv.push(s / uS, 0, (s + L) / uS, 0, (s + L) / uS, h / vS, s / uS, h / vS);
+        const va = st[0], vb = st[0] + (st[1] * h) / vS;
+        uv.push(s / uS, va, (s + L) / uS, va, (s + L) / uS, vb, s / uS, vb);
         s += L;
         // wound to face (nx, 0, nz): (b+1 - b) x (b+2 - b) is along (-dz, 0, dx)
         const ok = (x1 - x0) * nz - (z1 - z0) * nx > 0;
@@ -634,6 +635,75 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   const lead = plainMaterial({ color: '#70757c', roughness: 0.62, metalness: 0.2 }, 'sk-varoof');
   const glass = plainMaterial({ color: '#5f7686', roughness: 0.18, metalness: 0.6, emissive: '#ffd2a0', emissiveIntensity: 0.05 }, 'sk-glass');
   const rv = rng(2207);
+  // the museums' walls, drawn as strips of one atlas so they are one material and one draw: the V&A's red brick and
+  // Portland stone; the Science Museum's Portland stone, five floors of windows; the Henry Cole Wing's red brick dressed
+  // in buff terracotta, arcaded windows in tiers; the Wellcome Wing's blue glass in a fine grid of mullions, lit from
+  // within (its mask at 0.4 of the others'). M: the emissive mask, black but for the windows lit at dawn
+  const vaDraw = (M) => (ctx, W, Hh) => {
+    ctx.fillStyle = M ? '#000' : '#9c5641'; ctx.fillRect(0, 0, W, Hh);
+    if (!M) {
+      for (let i = 0; i < 2600; i++) { const v = (i * 2654435761) >>> 0; ctx.fillStyle = `rgba(${110 + (v % 40)},${55 + ((v >> 8) % 25)},${40 + ((v >> 16) % 18)},.35)`; ctx.fillRect(v % W, (v >> 9) % Hh, 4, 1); }
+      // Portland stone: the base, the bands at each floor, the cornice and the pilasters between the bays
+      ctx.fillStyle = '#e1d7c2';
+      ctx.fillRect(0, Hh - 34, W, 34); ctx.fillRect(0, 150, W, 7); ctx.fillRect(0, 80, W, 6); ctx.fillRect(0, 0, W, 18);
+      for (let x = 0; x < W; x += 64) ctx.fillRect(x, 18, 7, Hh - 52);
+    }
+    // two tiers of tall windows, arched on the upper floor, a few lit
+    for (let x = 18; x < W; x += 64) {
+      for (const [y, h, arch] of [[160, 54, false], [90, 54, true], [26, 46, false]]) {
+        const warm = ((x * 13 + y * 7) % 11) < 3;
+        if (M && !warm) continue;
+        if (!M) { ctx.fillStyle = '#e1d7c2'; ctx.fillRect(x - 3, y - 3, 34, h + 6); }
+        ctx.fillStyle = warm ? '#efb36b' : '#2b2829';
+        ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + (arch ? 14 : 0)); if (arch) ctx.arc(x + 14, y + 14, 14, Math.PI, 0); else ctx.lineTo(x + 28, y); ctx.lineTo(x + 28, y + h); ctx.fill();
+      }
+    }
+  };
+  const smDraw = (M) => (ctx, W, Hh) => {
+    ctx.fillStyle = M ? '#000' : '#d6cdb9'; ctx.fillRect(0, 0, W, Hh);
+    if (!M) {
+      for (let i = 0; i < 1800; i++) { const v = (i * 2246822519) >>> 0; ctx.fillStyle = `rgba(${150 + (v % 40)},${140 + ((v >> 8) % 35)},${120 + ((v >> 16) % 30)},.25)`; ctx.fillRect(v % W, (v >> 9) % Hh, 5, 1); }
+      ctx.fillStyle = '#bdb4a0'; for (let y = 0; y < Hh; y += 48) ctx.fillRect(0, y, W, 4);
+      ctx.fillStyle = '#c4bba7'; ctx.fillRect(0, Hh - 40, W, 40);
+    }
+    for (let x = 10; x < W; x += 32) for (let y = 14; y < Hh - 50; y += 48) {
+      const warm = ((x * 11 + y * 3) >> 4) % 6 === 0;
+      if (M && !warm) continue;
+      ctx.fillStyle = warm ? '#eab06c' : '#3a3c40'; ctx.fillRect(x, y, 14, 26);
+    }
+  };
+  const hcDraw = (M) => (ctx, W, Hh) => {
+    ctx.fillStyle = M ? '#000' : '#a14f3b'; ctx.fillRect(0, 0, W, Hh);
+    if (!M) {
+      for (let i = 0; i < 1600; i++) { const v = (i * 2246822519) >>> 0; ctx.fillStyle = `rgba(${120 + (v % 40)},${50 + ((v >> 8) % 25)},${38 + ((v >> 16) % 18)},.35)`; ctx.fillRect(v % W, (v >> 9) % Hh, 4, 1); }
+      ctx.fillStyle = '#d2ad7a';
+      for (let y = 0; y < Hh; y += 43) ctx.fillRect(0, y, W, 6);
+      for (let x = 0; x < W; x += 64) ctx.fillRect(x, 0, 6, Hh);
+      ctx.fillStyle = '#c99c66'; ctx.fillRect(0, Hh - 30, W, 30);
+    }
+    for (let x = 12; x < W; x += 32) for (let y = 12; y < Hh - 40; y += 43) {
+      const warm = ((x * 5 + y * 9) >> 3) % 5 === 0;
+      if (M && !warm) continue;
+      if (!M) { ctx.fillStyle = '#d2ad7a'; ctx.fillRect(x - 2, y - 2, 18, 29); }
+      ctx.fillStyle = warm ? '#eeb06a' : '#2c2827';
+      ctx.beginPath(); ctx.moveTo(x, y + 25); ctx.lineTo(x, y + 7); ctx.arc(x + 7, y + 7, 7, Math.PI, 0); ctx.lineTo(x + 14, y + 25); ctx.fill();
+    }
+  };
+  const wwDraw = (M) => (ctx, W, Hh) => {
+    ctx.fillStyle = M ? '#000' : '#9ea7ad'; ctx.fillRect(0, 0, W, Hh);
+    for (let x = 0; x < W; x += 16) for (let y = 0; y < Hh; y += 24) {
+      const v = ((x * 31 + y * 17) * 2654435761) >>> 0;
+      ctx.fillStyle = M ? `rgb(${3 + (v % 5)},${28 + ((v >> 8) % 12)},${60 + ((v >> 16) % 20)})` : `rgb(${48 + (v % 14)},${74 + ((v >> 8) % 18)},${96 + ((v >> 16) % 20)})`;
+      ctx.fillRect(x + 1, y + 1, 14, 22);
+    }
+  };
+  const atlas = (M) => canvasTex(512, 1024, (ctx) => [vaDraw, smDraw, hcDraw, wwDraw].forEach((d, k) => {
+    ctx.save(); ctx.translate(0, k * 256); ctx.beginPath(); ctx.rect(0, 0, 512, 256); ctx.clip(); d(M)(ctx, 512, 256); ctx.restore();
+  }));
+  const museumWall = plainMaterial({ map: atlas(false), roughness: 0.8, emissiveMap: atlas(true), emissive: '#ffffff', emissiveIntensity: LIT_I }, 'sk-musw');
+  museumWall.map.wrapS = museumWall.emissiveMap.wrapS = THREE.RepeatWrapping;
+  // strip k's v range (the canvas's top strip is the texture's top), a little in from its edges
+  const strip = (k) => [1 - (k + 1) / 4 + 0.003, 0.25 - 0.006];
 
   const mNhm = group.children.length;
   // Natural History Museum: Waterhouse's Romanesque front on Cromwell Road in buff and blue-grey terracotta bands,
@@ -699,35 +769,9 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
     // the rest of the Science Museum on its mapped outline: Portland stone ranges, five floors of windows (a few lit),
     // the East Block behind its front at 24 m, the Centre Block at 21 m with roof lights over its galleries, and the
     // Wellcome Wing at the west end at 28 m, its glass wall glowing blue
-    const smDraw = (M) => (ctx, W, Hh) => {
-      ctx.fillStyle = M ? '#000' : '#d6cdb9'; ctx.fillRect(0, 0, W, Hh);
-      if (!M) {
-        for (let i = 0; i < 1800; i++) { const v = (i * 2246822519) >>> 0; ctx.fillStyle = `rgba(${150 + (v % 40)},${140 + ((v >> 8) % 35)},${120 + ((v >> 16) % 30)},.25)`; ctx.fillRect(v % W, (v >> 9) % Hh, 5, 1); }
-        ctx.fillStyle = '#bdb4a0'; for (let y = 0; y < Hh; y += 48) ctx.fillRect(0, y, W, 4);
-        ctx.fillStyle = '#c4bba7'; ctx.fillRect(0, Hh - 40, W, 40);
-      }
-      for (let x = 10; x < W; x += 32) for (let y = 14; y < Hh - 50; y += 48) {
-        const warm = ((x * 11 + y * 3) >> 4) % 6 === 0;
-        if (M && !warm) continue;
-        ctx.fillStyle = warm ? '#eab06c' : '#3a3c40'; ctx.fillRect(x, y, 14, 26);
-      }
-    };
-    const smWall = plainMaterial({ map: canvasTex(512, 256, smDraw(false)), roughness: 0.8, emissiveMap: canvasTex(512, 256, smDraw(true)), emissive: '#ffffff', emissiveIntensity: LIT_I }, 'sk-smw');
-    smWall.map.wrapS = smWall.emissiveMap.wrapS = THREE.RepeatWrapping;
-    // the Wellcome Wing's west wall: blue glass in a fine grid of mullions, lit from within
-    const wwDraw = (M) => (ctx, W, Hh) => {
-      ctx.fillStyle = M ? '#000' : '#9ea7ad'; ctx.fillRect(0, 0, W, Hh);
-      for (let x = 0; x < W; x += 16) for (let y = 0; y < Hh; y += 24) {
-        const v = ((x * 31 + y * 17) * 2654435761) >>> 0;
-        ctx.fillStyle = M ? `rgb(${8 + (v % 12)},${70 + ((v >> 8) % 30)},${150 + ((v >> 16) % 50)})` : `rgb(${48 + (v % 14)},${74 + ((v >> 8) % 18)},${96 + ((v >> 16) % 20)})`;
-        ctx.fillRect(x + 1, y + 1, 14, 22);
-      }
-    };
-    const wwWall = plainMaterial({ map: canvasTex(256, 256, wwDraw(false)), roughness: 0.15, metalness: 0.4, emissiveMap: canvasTex(256, 256, wwDraw(true)), emissive: '#ffffff', emissiveIntensity: 0.3 }, 'sk-ww');
-    wwWall.map.wrapS = wwWall.emissiveMap.wrapS = THREE.RepeatWrapping;
-    prism([SM_EA], 24, smWall, lead, 64, 24);
-    prism([SM_CE], 21, smWall, lead, 64, 24);
-    prism([SM_WW], 28, wwWall, lead, 16, 28);
+    prism([SM_EA], 24, museumWall, lead, 64, 24, strip(1));
+    prism([SM_CE], 21, museumWall, lead, 64, 24, strip(1));
+    prism([SM_WW], 28, museumWall, lead, 32, 28, strip(3));
     // the Centre Block's roof lights, along its length
     roofLights([SM_CE], insideOf(SM_CE, []), glass, Math.atan2(139.5, 11), 21, 8, 5.5, 2.2, 2.5, 0.85, rv);
   }
@@ -736,57 +780,15 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   // tower with its open crown and the figure of Fame; the mapped outline round the John Madejski Garden, out to its
   // northern edge; the Aston Webb Screen across the Sackler Courtyard on Exhibition Road
   {
-    const vaDraw = (M) => (ctx, W, Hh) => {
-      ctx.fillStyle = M ? '#000' : '#9c5641'; ctx.fillRect(0, 0, W, Hh);
-      if (!M) {
-        for (let i = 0; i < 2600; i++) { const v = (i * 2654435761) >>> 0; ctx.fillStyle = `rgba(${110 + (v % 40)},${55 + ((v >> 8) % 25)},${40 + ((v >> 16) % 18)},.35)`; ctx.fillRect(v % W, (v >> 9) % Hh, 4, 1); }
-        // Portland stone: the base, the bands at each floor, the cornice and the pilasters between the bays
-        ctx.fillStyle = '#e1d7c2';
-        ctx.fillRect(0, Hh - 34, W, 34); ctx.fillRect(0, 150, W, 7); ctx.fillRect(0, 80, W, 6); ctx.fillRect(0, 0, W, 18);
-        for (let x = 0; x < W; x += 64) ctx.fillRect(x, 18, 7, Hh - 52);
-      }
-      // two tiers of tall windows, arched on the upper floor, a few lit
-      for (let x = 18; x < W; x += 64) {
-        for (const [y, h, arch] of [[160, 54, false], [90, 54, true], [26, 46, false]]) {
-          const warm = ((x * 13 + y * 7) % 11) < 3;
-          if (M && !warm) continue;
-          if (!M) { ctx.fillStyle = '#e1d7c2'; ctx.fillRect(x - 3, y - 3, 34, h + 6); }
-          ctx.fillStyle = warm ? '#efb36b' : '#2b2829';
-          ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + (arch ? 14 : 0)); if (arch) ctx.arc(x + 14, y + 14, 14, Math.PI, 0); else ctx.lineTo(x + 28, y); ctx.lineTo(x + 28, y + h); ctx.fill();
-        }
-      }
-    };
-    const vaTex = canvasTex(512, 256, vaDraw(false)), vaEm = canvasTex(512, 256, vaDraw(true));
-    vaTex.wrapS = vaEm.wrapS = THREE.RepeatWrapping;
-    const vaWall = plainMaterial({ map: vaTex, roughness: 0.82, emissiveMap: vaEm, emissive: '#ffffff', emissiveIntensity: LIT_I }, 'sk-vaw');
     // the walls: 8 bays of 4.6 m to the texture, its full height over 22 m (the Henry Cole Wing apart, below)
-    prism([VA_MAIN, VA_GARDEN], 22, vaWall, lead, 36.8, 22);
+    prism([VA_MAIN, VA_GARDEN], 22, museumWall, lead, 36.8, 22, strip(0));
     // the roofs: Aston Webb's ranges round the edges and the garden under pitched slate, 12 m deep; the galleries
     // between them top-lit, in long glazed ridges (the rest lead flats)
     const vaIn = insideOf(VA_MAIN, [VA_GARDEN]);
     edgeRanges([VA_MAIN, VA_GARDEN], vaIn, slateR, 22, 12, 4.2);
     roofLights([VA_MAIN, VA_GARDEN], vaIn, glass, Math.atan2(210, 62.5), 22, 9.5, 7, 2.6, 13, 0.75, rv);
-    // the Henry Cole Wing: red brick dressed in buff terracotta, arcaded windows in tiers, 28 m, its slate roof
-    const hcDraw = (M) => (ctx, W, Hh) => {
-      ctx.fillStyle = M ? '#000' : '#a14f3b'; ctx.fillRect(0, 0, W, Hh);
-      if (!M) {
-        for (let i = 0; i < 1600; i++) { const v = (i * 2246822519) >>> 0; ctx.fillStyle = `rgba(${120 + (v % 40)},${50 + ((v >> 8) % 25)},${38 + ((v >> 16) % 18)},.35)`; ctx.fillRect(v % W, (v >> 9) % Hh, 4, 1); }
-        ctx.fillStyle = '#d2ad7a';
-        for (let y = 0; y < Hh; y += 43) ctx.fillRect(0, y, W, 6);
-        for (let x = 0; x < W; x += 64) ctx.fillRect(x, 0, 6, Hh);
-        ctx.fillStyle = '#c99c66'; ctx.fillRect(0, Hh - 30, W, 30);
-      }
-      for (let x = 12; x < W; x += 32) for (let y = 12; y < Hh - 40; y += 43) {
-        const warm = ((x * 5 + y * 9) >> 3) % 5 === 0;
-        if (M && !warm) continue;
-        if (!M) { ctx.fillStyle = '#d2ad7a'; ctx.fillRect(x - 2, y - 2, 18, 29); }
-        ctx.fillStyle = warm ? '#eeb06a' : '#2c2827';
-        ctx.beginPath(); ctx.moveTo(x, y + 25); ctx.lineTo(x, y + 7); ctx.arc(x + 7, y + 7, 7, Math.PI, 0); ctx.lineTo(x + 14, y + 25); ctx.fill();
-      }
-    };
-    const hcWall = plainMaterial({ map: canvasTex(256, 256, hcDraw(false)), roughness: 0.8, emissiveMap: canvasTex(256, 256, hcDraw(true)), emissive: '#ffffff', emissiveIntensity: LIT_I }, 'sk-hcw');
-    hcWall.map.wrapS = hcWall.emissiveMap.wrapS = THREE.RepeatWrapping;
-    prism([VA_HCW], 28, hcWall, lead, 16, 28);
+    // the Henry Cole Wing at 28 m, its slate roof
+    prism([VA_HCW], 28, museumWall, lead, 32, 28, strip(2));
     ridgeAt(slateR, -100, 230, Math.cos(1.62), Math.sin(1.62), 24, 16, 28, 4.5);
     // the Cromwell Road front's centre, (-240.5, 343) on its mapped line: lz along the front (east), lx in from it
     const mF = group.children.length;
@@ -797,7 +799,7 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
     const t = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7.5, 15, 8), stone)); t.position.set(13, 38.5, 0); group.add(t);
     // the lantern: an open octagon of columns under a ring, and over it the open crown, eight ribs curving up and in to
     // the boss that Fame stands on
-    const crownM = plainMaterial({ color: '#d8d0bc', roughness: 0.6 }, 'sk-va2');
+    const crownM = stone;
     const up = new THREE.Vector3(0, 1, 0), seg = (a, b, s = 0.5) => {
       const d = new THREE.Vector3().subVectors(b, a), m = shadowed(new THREE.Mesh(bx, crownM));
       m.quaternion.setFromUnitVectors(up, d.clone().normalize()); m.scale.set(s, d.length(), s);
