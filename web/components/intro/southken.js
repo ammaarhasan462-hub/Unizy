@@ -402,7 +402,7 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   yield;
   // ---------------------------------------------------------------- landmarks
   const shadowed = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
-  const box = (mat, x0, x1, y0, y1, z0, z1) => { const m = shadowed(new THREE.Mesh(bx, mat)); m.position.set((x0 + x1) / 2, y0, (z0 + z1) / 2); m.scale.set(x1 - x0, y1 - y0, z1 - z0); group.add(m); return m; };
+  const box = (mat, x0, x1, y0, y1, z0, z1, geo = bx) => { const m = shadowed(new THREE.Mesh(geo, mat)); m.position.set((x0 + x1) / 2, y0, (z0 + z1) / 2); m.scale.set(x1 - x0, y1 - y0, z1 - z0); group.add(m); return m; };
   // the plain meshes added since child n0 merged into one mesh per material: each landmark's tens of parts become a
   // few draw calls. Anything else stays as it is, including facade boxes (their windows are laid out from the box's
   // own scale)
@@ -531,8 +531,8 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   };
   // a pitched roof (ridge along lz) over lx0..lx1, lz0..lz1, eaves at y, ridge h above
   // (alongX: the ridge along lx instead, a gable to the front)
-  const ridge = (mat, x0, x1, z0, z1, y, h, alongX = false) => {
-    const m = shadowed(new THREE.Mesh(roofGeom, mat));
+  const ridge = (mat, x0, x1, z0, z1, y, h, alongX = false, geo = roofGeom) => {
+    const m = shadowed(new THREE.Mesh(geo, mat));
     m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
     if (alongX) m.scale.set(x1 - x0, h, z1 - z0); else { m.rotation.y = Math.PI / 2; m.scale.set(z1 - z0, h, x1 - x0); }
     group.add(m); return m;
@@ -540,7 +540,7 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   const roofGeom = roofGeometry();
   // a building on its mapped outline ([x, z, x, z, ...] rings, the first the outer, the rest courtyards): walls from
   // 0 to h, uv in metres along and up them over (uS, vS) (v within an atlas's strip st: [v0, height]), and a flat roof
-  const prism = (rings, h, wallMat, roofMat, uS, vS, st = [0, 1]) => {
+  const prism = (rings, h, wallMat, roofMat, uS, vS, st = [0, 1], roofUV = null) => {
     const p = [], nn = [], uv = [], ix = [];
     rings.forEach((f, ri) => {
       const rr = []; for (let i = 0; i < f.length; i += 2) rr.push([f[i], f[i + 1]]);
@@ -573,11 +573,12 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
     rings.slice(1).forEach((f) => sh.holes.push(shape(f, new THREE.Path())));
     const rg = new THREE.ShapeGeometry(sh);
     rg.rotateX(-Math.PI / 2); rg.translate(0, h, 0);
+    if (roofUV) { const a = rg.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, roofUV[0], roofUV[1]); }
     group.add(shadowed(new THREE.Mesh(rg, roofMat)));
   };
   // a pitched roof whose ridge runs from (x0, z0) along (ca, sa) for L, w wide, h high, eaves at y
-  const ridgeAt = (mat, x, z, ca, sa, L, w, y, h) => {
-    const m = shadowed(new THREE.Mesh(roofGeom, mat));
+  const ridgeAt = (mat, x, z, ca, sa, L, w, y, h, geo = roofGeom) => {
+    const m = shadowed(new THREE.Mesh(geo, mat));
     m.position.set(x, y, z); m.rotation.y = -Math.atan2(sa, ca); m.scale.set(L, h, w);
     group.add(m); return m;
   };
@@ -611,7 +612,7 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   };
   // roof lights: glazed ridges in rows sp apart along (cos ang, sin ang), w wide and h high over eaves at y, on every run
   // of the outline's ground at least m from its walls (cells of 3 m); a run kept with probability p
-  const roofLights = (rings, inside, mat, ang, y, sp, w, h, m, p, rr) => {
+  const roofLights = (rings, inside, mat, ang, y, sp, w, h, m, p, rr, geo = roofGeom) => {
     const ca = Math.cos(ang), sa = Math.sin(ang);
     let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
     const f0 = rings[0];
@@ -624,18 +625,16 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
         if (good && s == null) s = u;
         if (!good && s != null) {
           const a = s + 0.5, b = u - 3.5;
-          if (b - a >= 6 && rr() < p) { const c = (a + b) / 2; ridgeAt(mat, c * ca - v * sa, c * sa + v * ca, ca, sa, b - a, w, y, h); }
+          if (b - a >= 6 && rr() < p) { const c = (a + b) / 2; ridgeAt(mat, c * ca - v * sa, c * sa + v * ca, ca, sa, b - a, w, y, h, geo); }
           s = null;
         }
       }
     }
   };
-  // the museums' windows lit at dawn (their emissive masks), the lead flats and the glazed roof lights
+  // the museums' windows lit at dawn (their emissive masks)
   const LIT_I = 0.75;
-  const lead = plainMaterial({ color: '#70757c', roughness: 0.62, metalness: 0.2 }, 'sk-varoof');
-  const glass = plainMaterial({ color: '#5f7686', roughness: 0.18, metalness: 0.6, emissive: '#ffd2a0', emissiveIntensity: 0.05 }, 'sk-glass');
   const rv = rng(2207);
-  // the museums' walls, drawn as strips of one atlas so they are one material and one draw: the V&A's red brick and
+  // the museums' walls and roofs, drawn from strips of one atlas so they are one material and one draw: the V&A's red brick and
   // Portland stone; the Science Museum's Portland stone, five floors of windows; the Henry Cole Wing's red brick dressed
   // in buff terracotta, arcaded windows in tiers; the Wellcome Wing's blue glass in a fine grid of mullions, lit from
   // within (its mask at 0.4 of the others'). M: the emissive mask, black but for the windows lit at dawn
@@ -697,19 +696,7 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
       ctx.fillRect(x + 1, y + 1, 14, 22);
     }
   };
-  const atlas = (M) => canvasTex(512, 1024, (ctx) => [vaDraw, smDraw, hcDraw, wwDraw].forEach((d, k) => {
-    ctx.save(); ctx.translate(0, k * 256); ctx.beginPath(); ctx.rect(0, 0, 512, 256); ctx.clip(); d(M)(ctx, 512, 256); ctx.restore();
-  }));
-  const museumWall = plainMaterial({ map: atlas(false), roughness: 0.8, emissiveMap: atlas(true), emissive: '#ffffff', emissiveIntensity: LIT_I }, 'sk-musw');
-  museumWall.map.wrapS = museumWall.emissiveMap.wrapS = THREE.RepeatWrapping;
-  // strip k's v range (the canvas's top strip is the texture's top), a little in from its edges
-  const strip = (k) => [1 - (k + 1) / 4 + 0.003, 0.25 - 0.006];
-
-  const mNhm = group.children.length;
-  // Natural History Museum: Waterhouse's Romanesque front on Cromwell Road in buff and blue-grey terracotta bands,
-  // the central entrance between twin towers, end pavilions with towers, steep slate roofs, Hintze Hall behind, all on
-  // the museum's mapped outline (with the Earth Galleries, the old Geological Museum, on Exhibition Road)
-  // (M: the emissive mask, black but for the windows lit at dawn, a part of the warm ones; the walls do not glow)
+  // the NHM's buff and blue-grey terracotta bands and arched windows (a part of the warm ones lit at dawn)
   const nhmDraw = (M) => (ctx, W, Hh) => {
     ctx.fillStyle = M ? '#000' : '#cdb994'; ctx.fillRect(0, 0, W, Hh);
     if (!M) for (let y = 0; y < Hh; y += 18) { ctx.fillStyle = '#8f9aa3'; ctx.fillRect(0, y, W, 5); }
@@ -721,26 +708,46 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
       ctx.beginPath(); ctx.moveTo(x, y + 40); ctx.lineTo(x, y + 8); ctx.arc(x + 8, y + 8, 8, Math.PI, 0); ctx.lineTo(x + 16, y + 40); ctx.fill();
     }
   };
-  const nhmTex = canvasTex(512, 256, nhmDraw(false), { repeat: [6, 1] });
-  const nhm = plainMaterial({ map: nhmTex, roughness: 0.75, emissiveMap: canvasTex(512, 256, nhmDraw(true), { repeat: [6, 1] }), emissive: '#ffffff', emissiveIntensity: LIT_I }, 'sk-nhm');
+  // the roofs' colours, a block each: the lead flats, the roof lights' glass (faintly lit), the slate
+  const ROOF_C = [['#70757c', '#000'], ['#8ea3b0', '#110e0b'], ['#4a5058', '#000']];
+  const roofDraw = (M) => (ctx, W, Hh) => ROOF_C.forEach((c, b) => { ctx.fillStyle = c[M ? 1 : 0]; ctx.fillRect((b * W) / 3, 0, W / 3 + 1, Hh); });
+  const NS = 6;
+  const atlas = (M) => canvasTex(512, 256 * NS, (ctx) => [vaDraw, smDraw, hcDraw, wwDraw, nhmDraw, roofDraw].forEach((d, k) => {
+    ctx.save(); ctx.translate(0, k * 256); ctx.beginPath(); ctx.rect(0, 0, 512, 256); ctx.clip(); d(M)(ctx, 512, 256); ctx.restore();
+  }));
+  const museumWall = plainMaterial({ map: atlas(false), roughness: 0.8, emissiveMap: atlas(true), emissive: '#ffffff', emissiveIntensity: LIT_I }, 'sk-musw');
+  museumWall.map.wrapS = museumWall.emissiveMap.wrapS = THREE.RepeatWrapping;
+  // strip k's v range (the canvas's top strip is the texture's top), a little in from its edges; a roof block's point
+  const strip = (k) => [1 - (k + 1) / NS + 0.002, 1 / NS - 0.004];
+  const LEAD = [1 / 6, 1 - 5.5 / NS], GLASS = [3 / 6, 1 - 5.5 / NS];
+  // a pitched roof's geometry with every vertex on one roof block; the NHM's boxes with its strip (six bays a face, as
+  // its texture repeated)
+  const roofAt = (uv) => { const g = roofGeometry(), n = g.attributes.position.count; g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => uv).flat(), 2)); return g; };
+  const roofLead = roofAt(LEAD), roofGlass = roofAt(GLASS);
+  const bxN = (() => { const g = bx.clone(), a = g.attributes.uv, [v0, dv] = strip(4); for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * 6, v0 + a.getY(i) * dv); return g; })();
+
+  const mNhm = group.children.length;
+  // Natural History Museum: Waterhouse's Romanesque front on Cromwell Road in buff and blue-grey terracotta bands,
+  // the central entrance between twin towers, end pavilions with towers, steep slate roofs, Hintze Hall behind, all on
+  // the museum's mapped outline (with the Earth Galleries, the old Geological Museum, on Exhibition Road)
   const slateR = plainMaterial({ color: '#4a5058', roughness: 0.55 }, 'sk-nhmr');
   const stone = plainMaterial({ color: '#dcd4c2', roughness: 0.7 }, 'sk-va');
   const dark = plainMaterial({ color: '#2b2826', roughness: 0.8 }, 'sk-dark');
   // the walls: a 72 m run of the texture (16 bays of 4.5 m) round the outline, its full height over 21 m
   prism([NHM_OUTLINE],
-    21, nhm, slateR, 432, 21);
+    21, museumWall, slateR, 72, 21, strip(4));
   const mNf = group.children.length;
   {
     // the front's frame: its main line runs from (-274, -51.5) to (-252.5, 120.5), the entrance block 7.5 m proud of it
     // round z 35; lz from the entrance's centre, lx in from the front
-    const tower = (x, z, w, h, sp) => { box(nhm, x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2); const s = shadowed(new THREE.Mesh(new THREE.ConeGeometry(w * 0.62, sp, 4), slateR)); s.rotation.y = Math.PI / 4; s.position.set(x, h + sp / 2, z); group.add(s); };
+    const tower = (x, z, w, h, sp) => { box(museumWall, x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, bxN); const s = shadowed(new THREE.Mesh(new THREE.ConeGeometry(w * 0.62, sp, 4), slateR)); s.rotation.y = Math.PI / 4; s.position.set(x, h + sp / 2, z); group.add(s); };
     ridge(slateR, 0.3, 15, -86, 86, 21, 7); // the front range's slate roof, end to end between the pavilions
-    box(nhm, -7.5, 8, 0, 29, -15.5, 15.5); // the central entrance block, with its gable
+    box(museumWall, -7.5, 8, 0, 29, -15.5, 15.5, bxN); // the central entrance block, with its gable
     ridge(slateR, -7.5, 8, -15.5, 15.5, 29, 6, true);
     box(dark, -7.9, -7.5, 0, 9, -5, 5); // the great arched doorway
     tower(1, -13.5, 9.5, 46, 12); tower(1, 13.5, 9.5, 46, 12); // the twin towers (58 m)
     for (const sg of [-1, 1]) {
-      box(nhm, -3, 16, 0, 25, sg > 0 ? 86.5 : -103, sg > 0 ? 103 : -86.5); // the end pavilions
+      box(museumWall, -3, 16, 0, 25, sg > 0 ? 86.5 : -103, sg > 0 ? 103 : -86.5, bxN); // the end pavilions
       tower(5, sg * 94.75, 12, 32, 10);
       for (const lz of [24, 42, 60, 76]) { const c = shadowed(new THREE.Mesh(new THREE.ConeGeometry(2.6, 6.5, 4), slateR)); c.rotation.y = Math.PI / 4; c.position.set(7.6, 28 + 3.25, sg * lz); group.add(c); }
     }
@@ -769,11 +776,11 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
     // the rest of the Science Museum on its mapped outline: Portland stone ranges, five floors of windows (a few lit),
     // the East Block behind its front at 24 m, the Centre Block at 21 m with roof lights over its galleries, and the
     // Wellcome Wing at the west end at 28 m, its glass wall glowing blue
-    prism([SM_EA], 24, museumWall, lead, 64, 24, strip(1));
-    prism([SM_CE], 21, museumWall, lead, 64, 24, strip(1));
-    prism([SM_WW], 28, museumWall, lead, 32, 28, strip(3));
+    prism([SM_EA], 24, museumWall, museumWall, 64, 24, strip(1), LEAD);
+    prism([SM_CE], 21, museumWall, museumWall, 64, 24, strip(1), LEAD);
+    prism([SM_WW], 28, museumWall, museumWall, 32, 28, strip(3), LEAD);
     // the Centre Block's roof lights, along its length
-    roofLights([SM_CE], insideOf(SM_CE, []), glass, Math.atan2(139.5, 11), 21, 8, 5.5, 2.2, 2.5, 0.85, rv);
+    roofLights([SM_CE], insideOf(SM_CE, []), museumWall, Math.atan2(139.5, 11), 21, 8, 5.5, 2.2, 2.5, 0.85, rv, roofGlass);
   }
 
   // V&A: Aston Webb's Cromwell Road front in red brick and Portland stone bands, the stone frontispiece and the central
@@ -781,20 +788,20 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   // northern edge; the Aston Webb Screen across the Sackler Courtyard on Exhibition Road
   {
     // the walls: 8 bays of 4.6 m to the texture, its full height over 22 m (the Henry Cole Wing apart, below)
-    prism([VA_MAIN, VA_GARDEN], 22, museumWall, lead, 36.8, 22, strip(0));
+    prism([VA_MAIN, VA_GARDEN], 22, museumWall, museumWall, 36.8, 22, strip(0), LEAD);
     // the roofs: Aston Webb's ranges round the edges and the garden under pitched slate, 12 m deep; the galleries
     // between them top-lit, in long glazed ridges (the rest lead flats)
     const vaIn = insideOf(VA_MAIN, [VA_GARDEN]);
     edgeRanges([VA_MAIN, VA_GARDEN], vaIn, slateR, 22, 12, 4.2);
-    roofLights([VA_MAIN, VA_GARDEN], vaIn, glass, Math.atan2(210, 62.5), 22, 9.5, 7, 2.6, 13, 0.75, rv);
+    roofLights([VA_MAIN, VA_GARDEN], vaIn, museumWall, Math.atan2(210, 62.5), 22, 9.5, 7, 2.6, 13, 0.75, rv, roofGlass);
     // the Henry Cole Wing at 28 m, its slate roof
-    prism([VA_HCW], 28, museumWall, lead, 32, 28, strip(2));
+    prism([VA_HCW], 28, museumWall, museumWall, 32, 28, strip(2), LEAD);
     ridgeAt(slateR, -100, 230, Math.cos(1.62), Math.sin(1.62), 24, 16, 28, 4.5);
     // the Cromwell Road front's centre, (-240.5, 343) on its mapped line: lz along the front (east), lx in from it
     const mF = group.children.length;
     box(stone, -3, 11, 0, 27, -16, 16); // the stone frontispiece over the main entrance
     box(dark, -3.4, -3, 0, 10, -4.5, 4.5); // the entrance arch
-    ridge(lead, -3, 11, -16, 16, 27, 4, true);
+    ridge(museumWall, -3, 11, -16, 16, 27, 4, true, roofLead);
     box(stone, 6, 20, 22, 31, -8, 8); // the tower's base
     const t = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7.5, 15, 8), stone)); t.position.set(13, 38.5, 0); group.add(t);
     // the lantern: an open octagon of columns under a ring, and over it the open crown, eight ribs curving up and in to
