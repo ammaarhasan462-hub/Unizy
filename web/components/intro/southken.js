@@ -631,8 +631,8 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
   };
   // the museums' windows lit at dawn (their emissive masks), the lead flats and the glazed roof lights
   const LIT_I = 0.75;
-  const lead = plainMaterial({ color: '#59606a', roughness: 0.6, metalness: 0.2 }, 'sk-varoof');
-  const glass = plainMaterial({ color: '#7d93a2', roughness: 0.14, metalness: 0.7, emissive: '#ffd2a0', emissiveIntensity: 0.05 }, 'sk-glass');
+  const lead = plainMaterial({ color: '#70757c', roughness: 0.62, metalness: 0.2 }, 'sk-varoof');
+  const glass = plainMaterial({ color: '#5f7686', roughness: 0.18, metalness: 0.6, emissive: '#ffd2a0', emissiveIntensity: 0.05 }, 'sk-glass');
   const rv = rng(2207);
 
   const mNhm = group.children.length;
@@ -719,11 +719,11 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
       ctx.fillStyle = M ? '#000' : '#9ea7ad'; ctx.fillRect(0, 0, W, Hh);
       for (let x = 0; x < W; x += 16) for (let y = 0; y < Hh; y += 24) {
         const v = ((x * 31 + y * 17) * 2654435761) >>> 0;
-        ctx.fillStyle = M ? `rgb(${30 + (v % 20)},${80 + ((v >> 8) % 40)},${170 + ((v >> 16) % 60)})` : `rgb(${52 + (v % 18)},${86 + ((v >> 8) % 22)},${118 + ((v >> 16) % 26)})`;
+        ctx.fillStyle = M ? `rgb(${8 + (v % 12)},${70 + ((v >> 8) % 30)},${150 + ((v >> 16) % 50)})` : `rgb(${48 + (v % 14)},${74 + ((v >> 8) % 18)},${96 + ((v >> 16) % 20)})`;
         ctx.fillRect(x + 1, y + 1, 14, 22);
       }
     };
-    const wwWall = plainMaterial({ map: canvasTex(256, 256, wwDraw(false)), roughness: 0.15, metalness: 0.4, emissiveMap: canvasTex(256, 256, wwDraw(true)), emissive: '#ffffff', emissiveIntensity: 0.55 }, 'sk-ww');
+    const wwWall = plainMaterial({ map: canvasTex(256, 256, wwDraw(false)), roughness: 0.15, metalness: 0.4, emissiveMap: canvasTex(256, 256, wwDraw(true)), emissive: '#ffffff', emissiveIntensity: 0.3 }, 'sk-ww');
     wwWall.map.wrapS = wwWall.emissiveMap.wrapS = THREE.RepeatWrapping;
     prism([SM_EA], 24, smWall, lead, 64, 24);
     prism([SM_CE], 21, smWall, lead, 64, 24);
