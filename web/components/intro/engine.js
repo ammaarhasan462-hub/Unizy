@@ -467,14 +467,23 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     const queue = [];
     mc.port1.onmessage = () => { const f = queue.shift(); if (f) f(); };
     const later = (f) => { queue.push(f); mc.port2.postMessage(0); };
+    // The work of each phase (a generator yields a string where a phase starts) is summed into state.timing.busy (ms),
+    // and the slices counted, so the start-up's largest parts can be found (render_intro.py prints them)
+    const busy = (state.timing.busy = {});
+    let phase = 'start';
+    state.timing.slices = 0;
     const slices = (gen, budget) => new Promise((res, rej) => {
       const step = () => {
         if (disposed) { res(null); return; }
         const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3));
+        state.timing.slices++;
         try {
           for (;;) {
+            const t1 = performance.now();
             const r = gen.next();
+            busy[phase] = (busy[phase] || 0) + performance.now() - t1;
             if (r.done) { res(r.value); return; }
+            if (typeof r.value === 'string') phase = r.value;
             if (performance.now() - t > lim) break;
           }
         } catch (e) { rej(e); return; }
@@ -482,17 +491,19 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       };
       step();
     });
+    const timed = (k, f) => { const t1 = performance.now(); f(); busy[k] = (busy[k] || 0) + performance.now() - t1; };
     const B = mobile ? 10 : 14;
     const build = function* () {
       const L = yield* worldGen();
-      yield;
+      yield 'campus';
       const U = campus();
-      yield;
+      yield 'built';
       return [L, U];
     };
     // compile the world's shaders a few objects at a time (against the composer's buffer, as precompile does), then
     // upload its buffers and textures a batch of objects at a time into a tiny target
     const prepare = function* () {
+      yield 'prepare:compile';
       const objs = [];
       [london.group, ucl.group].forEach((g) => g.traverse((o) => { if (o.material) objs.push(o); }));
       const all = new Set();
@@ -513,6 +524,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
         }
       }
       // upload: show one batch of the world's top-level parts at a time and draw it into the tiny target
+      yield 'prepare:upload';
       const parts = [...london.group.children, ...ucl.group.children];
       const was = parts.map((o) => o.visible);
       const prevRT = renderer.getRenderTarget();
@@ -538,16 +550,16 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       cloudU.uEmis.value = london.emTex;
       if (london.riverTex && cloudU.uRiver) cloudU.uRiver.value = london.riverTex;
       state.timing.built = Math.round(performance.now() - tb);
-      mergeCampus();
+      timed('mergeCampus', mergeCampus);
       london.group.visible = ucl.group.visible = false;
       scene.add(london.group, ucl.group);
-      liftLights();
+      timed('liftLights', liftLights);
       return slices(prepare(), B);
     }).then(() => {
       if (disposed || !london.group.parent) return;
       state.timing.prepared = Math.round(performance.now() - tb);
       // the shadow pass's depth shaders, and anything the slices missed, in one last small step
-      warmup();
+      timed('warmup', warmup);
       state.timing.shown = Math.round(performance.now() - tb);
       showWorld();
     }).catch((e) => { console.error(e); if (!disposed && london.group.parent) showWorld(); });

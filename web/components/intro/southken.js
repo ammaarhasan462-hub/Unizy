@@ -107,7 +107,7 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
     };
     try { real = yield* buildCityGen(cityData, { mobile, H, site: 'imperial', keep, skip, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
-  yield;
+  yield 'world:landmarks';
   const shiftSince = (mark, [dx, dz]) => { if (!real) return; for (let i = mark; i < group.children.length; i++) { group.children[i].position.x += dx; group.children[i].position.z += dz; } };
   const { xl, zl } = streets(r);
   const blocks = [];

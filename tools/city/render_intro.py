@@ -40,6 +40,15 @@ with sync_playwright() as p:
     # the city streams in behind the clouds: 'engine up' is when it is built and shown (state.worldReady)
     pg.wait_for_function("window.__smgIntro.state.worldReady !== false", timeout=240000)
     print("engine up after %.1fs"%(time.time()-t))
+    # where the start-up went (engine.js state.timing): wall ms to the data, the build, the prepare and the show, the
+    # slices run, and the work of each phase of the build (busy, ms of main thread; the rest of the wall time is frames)
+    tm = pg.evaluate("JSON.stringify(window.__smgIntro.state.timing || {})")
+    try:
+        import json as _j; tmd = _j.loads(tm); bz = tmd.pop("busy", {}) or {}
+        print("startup %s; busy %.0f ms: %s" % (" ".join("%s %s" % kv for kv in tmd.items()), sum(bz.values()),
+              ", ".join("%s %.0f" % kv for kv in sorted(bz.items(), key=lambda kv: -kv[1]))))
+    except Exception as e:
+        print("startup", tm, e)
     # lag probe: count draw calls and triangles over every render() call in a frame, and time the frames
     pg.evaluate("""(() => { const r = window.__smgIntro.debug.renderer, o = r.render.bind(r); window.__lag = { calls: 0, tris: 0 };
       r.render = (s, c) => { o(s, c); window.__lag.calls += r.info.render.calls; window.__lag.tris += r.info.render.triangles; }; })()""")

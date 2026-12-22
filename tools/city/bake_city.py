@@ -1103,6 +1103,114 @@ def tree_form(t):
     return '0'
 
 
+INV_MATCH = 6.0  # m: a mapped tree takes the species of the nearest inventory tree within this
+INV_SAME = 4.0  # m: an inventory tree this near a mapped tree is that tree (not added again)
+
+
+def inventory_trees(raw_site, fr, trees, tree_kind, bring, areas, kept_out, acode):
+    """The GLA's London Public Realm Trees (the boroughs' own inventories, OGL; borough_trees.py writes
+    raw/<site>.trees.json.gz in CI). Each mapped tree whose form is not known (0) or only broadleaved (6) takes the form
+    of the nearest inventory tree within INV_MATCH; every inventory tree with no mapped tree within INV_SAME, inside the
+    detail square, off the buildings and the water and outside the keep-outs, is added with its form (and its height
+    where the inventory has one). trees and tree_kind are extended in place. Returns the counts, or None."""
+    p = os.path.join(RAW, f'{raw_site}.trees.json.gz')
+    if not os.path.exists(p):
+        return None
+    with gzip.open(p, 'rt') as f:
+        inv = json.load(f)
+    names, T = inv.get('names', []), inv.get('t', [])
+    forms = [tree_form({'species': n}) for n in names]
+    G = 8.0
+    grid = {}
+    pts = []
+    for i in range(0, len(T) - 4, 5):
+        x, z = fr(T[i] / 1e6, T[i + 1] / 1e6)
+        if max(abs(x), abs(z)) >= DETAIL:
+            continue
+        k = len(pts)
+        pts.append((x, z, forms[T[i + 2]], T[i + 4]))
+        grid.setdefault((int(x // G), int(z // G)), []).append(k)
+
+    def near(x, z, r):
+        best, bd = None, r
+        for gx in range(int((x - r) // G), int((x + r) // G) + 1):
+            for gz in range(int((z - r) // G), int((z + r) // G) + 1):
+                for k in grid.get((gx, gz), ()):
+                    d = math.hypot(pts[k][0] - x, pts[k][1] - z)
+                    if d < bd:
+                        best, bd = k, d
+        return best, bd
+
+    used = [False] * len(pts)
+    named = 0
+    changed = {}
+    n0 = len(tree_kind)
+    for j in range(n0):
+        x, z = trees[3 * j] / 10, trees[3 * j + 1] / 10
+        # the inventory trees this mapped tree stands for
+        for gx in range(int((x - INV_SAME) // G), int((x + INV_SAME) // G) + 1):
+            for gz in range(int((z - INV_SAME) // G), int((z + INV_SAME) // G) + 1):
+                for k in grid.get((gx, gz), ()):
+                    if math.hypot(pts[k][0] - x, pts[k][1] - z) < INV_SAME:
+                        used[k] = True
+        if tree_kind[j] in ('0', '6'):
+            k, _ = near(x, z, INV_MATCH)
+            if k is not None and pts[k][2] not in ('0', '6') and not (tree_kind[j] == '6' and pts[k][2] == '5'):
+                changed[pts[k][2]] = changed.get(pts[k][2], 0) + 1
+                tree_kind[j] = pts[k][2]
+                named += 1
+                used[k] = True
+    # footprints and water to keep the added trees off
+    BG = 40.0
+    bgrid = {}
+    for _, o, *_r in bring:
+        xs, zs = [p_[0] for p_ in o], [p_[1] for p_ in o]
+        bb = (min(xs), max(xs), min(zs), max(zs))
+        for gx in range(int(bb[0] // BG), int(bb[1] // BG) + 1):
+            for gz in range(int(bb[2] // BG), int(bb[3] // BG) + 1):
+                bgrid.setdefault((gx, gz), []).append((bb, o))
+    wcode = acode.get('water')
+    for a in areas:
+        if a[0] != wcode:
+            continue
+        o = [(a[1][i] / 10, a[1][i + 1] / 10) for i in range(0, len(a[1]) - 1, 2)]
+        if len(o) < 3:
+            continue
+        xs, zs = [p_[0] for p_ in o], [p_[1] for p_ in o]
+        bb = (min(xs), max(xs), min(zs), max(zs))
+        if (bb[1] - bb[0]) * (bb[3] - bb[2]) > 4e6:
+            continue
+        for gx in range(int(bb[0] // BG), int(bb[1] // BG) + 1):
+            for gz in range(int(bb[2] // BG), int(bb[3] // BG) + 1):
+                bgrid.setdefault((gx, gz), []).append((bb, o))
+
+    def inside(x, z):
+        for bb, o in bgrid.get((int(x // BG), int(z // BG)), ()):
+            if bb[0] - 0.5 < x < bb[1] + 0.5 and bb[2] - 0.5 < z < bb[3] + 0.5 and pip(x, z, o):
+                return True
+        return False
+
+    added, add_forms, off = 0, {}, 0
+    # inventory points can repeat (a borough's record beside TfL's): one tree within 2 m
+    taken = {}
+    for k, (x, z, f, hd) in enumerate(pts):
+        if used[k] or kept_out(x, z, 2):
+            continue
+        c = (int(x // 2), int(z // 2))
+        if any((c[0] + a, c[1] + b) in taken for a in (-1, 0, 1) for b in (-1, 0, 1)):
+            continue
+        if inside(x, z):
+            off += 1
+            continue
+        taken[c] = True
+        trees += [q(x), q(z), hd]
+        tree_kind.append(f)
+        add_forms[f] = add_forms.get(f, 0) + 1
+        added += 1
+    return {'inventory': len(pts), 'named': named, 'named_forms': dict(sorted(changed.items())), 'added': added,
+            'added_forms': dict(sorted(add_forms.items())), 'off_buildings_water': off, 'mapped': n0}
+
+
 def street_of(t):
     s = (t.get('addr:street') or '').strip()
     return s.replace('St ', 'St. ') if s.startswith('St ') else s
@@ -1688,6 +1796,11 @@ def bake(site):
                         tree_kind.append(tree_form(t))
         elif t.get('barrier') in ('hedge',) and False:
             pass
+
+    # ------------------------------------------------------------------ the boroughs' tree inventories (borough_trees.py)
+    inv_stats = inventory_trees(RAW_OF(site), fr, trees, tree_kind, bring, areas, kept_out, ACODE)
+    if inv_stats:
+        info['tree_inventory'] = inv_stats
 
     # ------------------------------------------------------------------ shopfronts on the ground floors
     # ------------------------------------------------------------------ facade periods, by the building's own tags, then its street
