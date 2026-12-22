@@ -1,0 +1,48 @@
+# Tree species for the intro cities from the GLA's London Public Realm Trees (the boroughs' own tree inventories,
+# collated by the Greater London Authority; Open Government Licence v3.0): writes tools/city/raw/<site>.trees.json.gz,
+# rebakes site/assets/city/*.json with them, and commits both. bake_city.py gives each tree the map does not name the
+# nearest inventory tree's form, and adds the inventory's trees the map does not have.
+# The list is updated on request (2016, 2021, 2025), so this runs quarterly.
+name: Fetch city trees (borough inventories)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/fetch-city-trees.yml'
+      - 'tools/city/borough_trees.py'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 4 */3 *' # quarterly, after fetch-city-pbf and fetch-city-lidar
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fetch-city-pbf
+  cancel-in-progress: false
+
+jobs:
+  trees:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: pip install -q pyproj pillow
+      - name: Fetch
+        id: fetch
+        continue-on-error: true
+        run: python3 tools/city/borough_trees.py
+      - name: Bake
+        if: steps.fetch.outcome == 'success'
+        run: |
+          python3 tools/city/bake_city.py > tools/city/raw/bake.log 2>&1 || (cat tools/city/raw/bake.log; exit 1)
+          grep -A14 '"tree_inventory"' tools/city/raw/bake.log || true
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "city-fetch"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A tools/city/raw site/assets/city
+          git commit -m "Fetch city trees (borough inventories, ${{ steps.fetch.outcome }})" || exit 0
+          for i in 1 2 3 4; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 5; done
