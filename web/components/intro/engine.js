@@ -464,7 +464,9 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     // otherwise three times what a frame costs the main thread, so the build keeps about three quarters of the time
     // even where frames are slow (a phone, or software rendering). Where the frames are slow on the GPU rather than
     // the main thread (gpuMs over 30 ms: the main thread waits on the GPU between frames, and a slice sized by
-    // frameMs alone got a tenth of the time under software rendering), a slice is at least half a drawn frame
+    // frameMs alone got a tenth of the time under software rendering), a slice is at least half a drawn frame, once the
+    // intro has begun (behind the picker the slices stay short: bigger ones queue GPU work that delays the next world's
+    // first frame when another university is picked)
     const mc = new MessageChannel();
     const queue = [];
     mc.port1.onmessage = () => { const f = queue.shift(); if (f) f(); };
@@ -477,7 +479,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     const slices = (gen, budget) => new Promise((res, rej) => {
       const step = () => {
         if (disposed) { res(null); return; }
-        const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3, gpuMs > 30 ? gpuMs * 0.5 : 0));
+        const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3, gpuMs > 30 && state.beginAt != null ? gpuMs * 0.5 : 0));
         state.timing.slices++;
         try {
           for (;;) {

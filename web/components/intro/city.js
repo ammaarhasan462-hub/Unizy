@@ -2251,7 +2251,10 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const maxTrees = mobile ? 1800 : 6600;
   // (Queen Mary's old fill spent half as much again as the others, 46k: its mapped trees and Mile End Park lie round the
   // campus; at 1.4 times the budget its frames still draw fewer triangles than they did)
-  const maxLobes = mobile ? 8000 : 29600, maxCost = (mobile ? 12000 : 29000) * (site === 'qmul' ? 1.4 : 1);
+  // (the boroughs' inventories put real trees along every street, so more of the budget is spent where the camera
+  // passes close (UCL 0.56, Imperial 0.36: 0.03-0.05M more canopy triangles at the same cost): three quarters of it,
+  // with the crowded trees' crowns in three lobes, draws as many trees as before for no more triangles)
+  const maxLobes = mobile ? 8000 : 29600, maxCost = (mobile ? 12000 : 29000) * (site === 'qmul' ? 1.4 : 1) * 0.75;
   // (a lobe near the campus is drawn at the 80-triangle level from the camera's usual places, twice the 40 of the next
   // ring: 4, not 3, so a budget that the boroughs' street trees spend mostly near the campus draws no more triangles)
   const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 4 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
@@ -2276,6 +2279,12 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   };
   // trees inside a grove or a wood: their crowns run together, so three lobes read the same
   const thinner = (t) => { t[5] = 3; return t; };
+  // a mapped tree with another within 9 m (a street's row, a clump): their crowns meet, so three lobes read the same
+  const T9 = new Map(), c9 = (x, z) => Math.floor(x / 9) * 100003 + Math.floor(z / 9);
+  for (let i = 0; i + 2 < T.length; i += 3) { const k = c9(T[i] / 10, T[i + 1] / 10); const c = T9.get(k); if (c) c.push(i); else T9.set(k, [i]); }
+  const crowded = (i) => { const x = T[i] / 10, z = T[i + 1] / 10, cx = Math.floor(x / 9), cz = Math.floor(z / 9);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of T9.get((cx + a) * 100003 + cz + b) || []) if (j !== i && Math.hypot(T[j] / 10 - x, T[j + 1] / 10 - z) < 9) return true;
+    return false; };
   // mapped trees, nearest the campus first
   const mi = [];
   for (let i = 0; i + 2 < T.length; i += 3) { const x = T[i] / 10, z = T[i + 1] / 10, d = Math.hypot(x, z); if (d <= R && keep(x, z)) mi.push([d, i]); }
@@ -2289,7 +2298,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     if (trees.length >= maxTrees * 0.6 || costN >= maxCost * 0.75) break;
     const x = T[i] / 10, z = T[i + 1] / 10, hm = T[i + 2] / 10;
     const f = formOf(+(TS[i / 3] || 0), hm);
-    if (take(mkTree(x, z, f, hm))) { near5.set(cell5(x, z), true); drawn.add(i); }
+    const t = mkTree(x, z, f, hm);
+    if (take(crowded(i) ? thinner(t) : t)) { near5.set(cell5(x, z), true); drawn.add(i); }
     else if (trees.length >= maxTrees) break;
   }
   const nMapped = trees.length;
@@ -2371,7 +2381,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   cand.sort((p, q) => p[0] - q[0]);
   for (const [, px, pz, mix, dense, i] of cand) {
     const t = mix ? mkTree(px, pz, pick(mix), 0) : mkTree(px, pz, formOf(+(TS[i / 3] || 0), T[i + 2] / 10), T[i + 2] / 10);
-    if (!take(dense ? thinner(t) : t) && trees.length >= maxTrees) break;
+    if (!take(dense || (!mix && crowded(i)) ? thinner(t) : t) && trees.length >= maxTrees) break;
   }
   yield 'city:tree-meshes';
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
