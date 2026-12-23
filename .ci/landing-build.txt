@@ -1,5 +1,5 @@
 status: success
-sha: b7d930b45ec53863e54f15edc6bcbd474bab8c12
+sha: 0f33b48786c3629327f63e92a79d82b2f7cf1f74
 --- build
 
 > unizy-landing@1.0.0 build
@@ -9,7 +9,7 @@ sha: b7d930b45ec53863e54f15edc6bcbd474bab8c12
    ▲ Next.js 15.5.29
 
    Creating an optimized production build ...
- ✓ Compiled successfully in 5.5s
+ ✓ Compiled successfully in 6.8s
    Skipping linting
    Checking validity of types ...
    Collecting page data ...
@@ -24,7 +24,7 @@ sha: b7d930b45ec53863e54f15edc6bcbd474bab8c12
  ✓ Exporting (2/2)
 
 Route (app)                                 Size  First Load JS
-┌ ○ /                                    40.3 kB         143 kB
+┌ ○ /                                    40.6 kB         144 kB
 └ ○ /_not-found                            994 B         104 kB
 + First Load JS shared by all             103 kB
   ├ chunks/255-15b9cc804e0d9c7d.js       46.7 kB
@@ -52,4 +52,4 @@ unizy-landing@1.0.0 /home/runner/work/Unizy/Unizy/web
 
 --- install
 
-added 116 packages in 6s
+added 116 packages in 7s
