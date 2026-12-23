@@ -2442,11 +2442,12 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   }
   // canopies: 80-triangle lobes near the camera (40 on mobile), 20-triangle ones from 300 m (a lobe about 20 pixels
   // across there, and many overlapping in a crown under the foliage's mottling), all on the same vertices; half of them,
-  // larger, from 850 m (about 6 pixels); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
+  // larger, from 750 m (about 7 pixels; 850 m until 2026-12-22, when the boroughs' street trees put more of them in
+  // that ring of the low frames); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
   // Distances are from each 400 m tile's centre
   const lobe = treeLevels(5);
   inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, 300, null,
-    [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
+    [{ geo: lobe.far, at: 750, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
 
