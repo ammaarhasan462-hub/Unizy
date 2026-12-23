@@ -50,7 +50,7 @@ export function* buildCityWorldGen(renderer, { mobile, city, site, keepRects = [
   if (city) {
     try { real = yield* buildCityGen(city, { mobile, H, site, keep, skip: skipB, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
-  yield;
+  yield 'world:landmarks';
   const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion();
   const bx = baseBox();
   const inst = (geo, mat, list, cast = false) => {

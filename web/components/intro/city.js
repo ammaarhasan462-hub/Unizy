@@ -1049,6 +1049,8 @@ function railMaterial() {
 // layer of the map), so the intro can build the city a slice at a time while the clouds are on screen
 export function buildCity(city, opts) { return runGen(buildCityGen(city, opts)); }
 export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip = () => false, shade = null, paint = null }) {
+  // (a string yielded names the phase that starts there: the engine's slices time each phase's work, state.timing.busy)
+  yield 'city:setup';
   const { data, tex } = city;
   const group = new THREE.Group();
   const r = rng(site === 'ucl' ? 2024 : 2025);
@@ -1488,8 +1490,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       });
     }
   };
+  yield 'city:buildings';
   for (let bi = 0; bi < data.b.length; bi++) { doBuilding(data.b[bi], bi); if (bi % 150 === 149) yield; }
-  yield;
+  yield 'city:tiles';
   // one wall material (all four families) and so one wall draw per tile
   const wallMat = facade(tex);
   const roofMat = roofMaterial(tex);
@@ -1619,9 +1622,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     group.add(holder);
   };
   tiledLevels(tileFams.filter((f) => f[0] === 'w').map((f) => f[1]), wallMat, wallFar, FAR_WALL);
-  yield;
+  yield 'city:roof-levels';
   tiledLevels(tileFams.filter((f) => f[0] === 'r').map((f) => f[1]), roofMat, roofMat, FAR_ROOF);
-  yield;
+  yield 'city:pieces';
   // instanced pieces (trees, chimneys, lamp columns, the street's vehicles), tiled by distance.
   // Each 400 m tile (unit) picks a level of detail by its centre's distance from the camera, as a THREE.LOD per tile did
   // (the farthest level whose distance the camera is beyond). But every tile's instances at one level are drawn by one
@@ -1860,6 +1863,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // chimneys, plant and planters: a couple of pixels across beyond 850 m, so not drawn from there
   inst(groundBox(), plainMaterial({ roughness: 0.92 }, 'city-chim'), chim, true, 'none', 850);
 
+  yield 'city:ground';
   // ---------------------------------------------------------------- ground: the real street plan
   const S = mobile ? 2048 : 4096;
   const k = S / (2 * H);
@@ -1944,7 +1948,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   }
   mapTex.needsUpdate = true;
   mapTex.anisotropy = 16;
-  yield;
+  yield 'city:lamps';
   const ES = mobile ? 1024 : 2048;
   const ek = ES / (2 * H);
   // the lamps painted on the ground, kept for their columns (street.js): x, z, on a main road, towards the road
@@ -1987,7 +1991,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   }
   emTex.needsUpdate = true;
   emTex.colorSpace = THREE.SRGBColorSpace;
-  yield;
+  yield 'city:water';
   // the map's ground is cut (an alpha test on its texture) only where the river reaches into it
   // (does any bank segment enter the square? Liang-Barsky)
   const segIn = ([x0, z0], [x1, z1]) => {
@@ -2147,7 +2151,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     waterGeos.forEach((g) => g.dispose());
     if (wg) { const m = new THREE.Mesh(wg, waterMat); m.receiveShadow = true; group.add(m); }
   }
-  yield;
+  yield 'city:river-mask';
   // the river as a mask over +-RIVER_R (1 inside): the cloud shader's water, and kept clear by the outer city
   let riverTex = null, inRiver = null;
   if (rv.length) {
@@ -2184,7 +2188,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     try { group.add(buildBridges(data.bg || [], { mobile, water: low ? WL : 0, banks: low ? rv : null, river: (data.river || []).map(dec), docks: [...docks, ...outer], crossings: docks.length ? [...roads.map((rd) => ({ pts: rd.pts, w: rd.w, rail: false })), ...(data.rl || []).map((f) => ({ pts: dec(f), w: 7, rail: true }))] : [], piers: low ? data.pr || [] : [], shore: low ? (data.fs || []).map(([k, ...f]) => ({ k, ring: dec(f) })) : [], locks: data.lk || [], seed: site === 'ucl' ? 11 : site.length * 7 }).group); } catch (e) { console.error(e); }
   }
 
-  yield;
+  yield 'city:traffic';
   // ---------------------------------------------------------------- traffic on the main roads
   const trafficU = { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uVehR: { value: vehR(mobile) } };
   {
@@ -2232,7 +2236,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     }
   }
 
-  yield;
+  yield 'city:trees';
   // ---------------------------------------------------------------- trees: mapped street trees, then the parks and squares
   // Each tree has a form: ts in the bake, from OpenStreetMap's genus, species or leaf_type (bake_city.py's TREE_FORM),
   // else drawn from where it stands, after the mix the mapped trees show (planes ring the squares and line the avenues):
@@ -2340,7 +2344,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   }
   cand.sort((p, q) => p[0] - q[0]);
   for (const [, px, pz, mix, dense] of cand) { const t = mkTree(px, pz, pick(mix), 0); if (!take(dense ? thinner(t) : t) && trees.length >= maxTrees) break; }
-  yield;
+  yield 'city:tree-meshes';
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
   const LEAF = [null, ['#5d7438', '#667c3c', '#55692f', '#71823f', '#5f7034'], ['#4f6b35', '#46602f', '#55703a', '#3f5a2c', '#4b6532'],
     ['#6e8442', '#7a8a48', '#8a7f3c', '#5a3a36', '#6a8a4a'], ['#7a8c48', '#6b7f43', '#86904a', '#748a46'], ['#2f4a2e', '#34502f', '#2b4430', '#3a5236']];
@@ -2407,7 +2411,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
 
-  yield;
+  yield 'city:street';
   // ---------------------------------------------------------------- the street: lamp columns, the traffic, bus stops
   // (street.js: its own random stream, so nothing else moves). Each family by 200 m cell, none beyond its distance
   try {
@@ -2418,7 +2422,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     group.userData.street = st.log;
   } catch (e) { console.error(e); }
 
-  yield;
+  yield 'city:skyline';
   // ---------------------------------------------------------------- the real skyline beyond the map
   const sky = data.sky || [];
   if (sky.length) {

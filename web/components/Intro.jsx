@@ -346,7 +346,7 @@ function IntroPlayer({ replay }) {
           canvas had to be composited again on every frame) */}
 
       {/* top bar */}
-      {osm && <div className="pointer-events-none absolute bottom-2 left-3 z-30 text-[10px] tracking-wide text-white/35">Map data © OpenStreetMap contributors · Heights © Environment Agency LiDAR (OGL)</div>}
+      {osm && <div className="pointer-events-none absolute bottom-2 left-3 z-30 text-[10px] tracking-wide text-white/35">Map data © OpenStreetMap contributors · Heights © Environment Agency LiDAR (OGL) · Trees © GLA (OGL)</div>}
       <TopBar authed={authed} uniShort={picked ? (UNIS.find((u) => u.id === uni) || {}).short : ''} onSkip={() => finish('skip')} />
 
       {/* chapters */}

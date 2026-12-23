@@ -73,7 +73,7 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
     };
     try { real = yield* buildCityGen(cityData, { mobile, H, site: 'ucl', keep: keepReal, shade, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
-  yield;
+  yield 'world:landmarks';
   const { xl, zl } = streets(r);
   const blocks = [];
   for (let i = 0; i < xl.length - 1; i++) {

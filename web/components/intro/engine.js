@@ -462,37 +462,53 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   } else {
     // run a generator in slices, leaving the frames in between to the clouds. A slice is at least `budget` ms and
     // otherwise three times what a frame costs the main thread, so the build keeps about three quarters of the time
-    // even where frames are slow (a phone, or software rendering)
+    // even where frames are slow (a phone, or software rendering). Where the frames are slow on the GPU rather than
+    // the main thread (gpuMs over 30 ms: the main thread waits on the GPU between frames, and a slice sized by
+    // frameMs alone got a tenth of the time under software rendering), a slice is at least half a drawn frame, once the
+    // intro has begun (behind the picker the slices stay short: bigger ones queue GPU work that delays the next world's
+    // first frame when another university is picked)
     const mc = new MessageChannel();
     const queue = [];
     mc.port1.onmessage = () => { const f = queue.shift(); if (f) f(); };
     const later = (f) => { queue.push(f); mc.port2.postMessage(0); };
+    // The work of each phase (a generator yields a string where a phase starts) is summed into state.timing.busy (ms),
+    // and the slices counted, so the start-up's largest parts can be found (render_intro.py prints them)
+    const busy = (state.timing.busy = {});
+    let phase = 'start';
+    state.timing.slices = 0;
     const slices = (gen, budget) => new Promise((res, rej) => {
       const step = () => {
         if (disposed) { res(null); return; }
-        const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3));
+        const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3, gpuMs > 30 && state.beginAt != null ? gpuMs * 0.5 : 0));
+        state.timing.slices++;
         try {
           for (;;) {
+            const t1 = performance.now();
             const r = gen.next();
-            if (r.done) { res(r.value); return; }
+            busy[phase] = (busy[phase] || 0) + performance.now() - t1;
+            if (r.done) { sliceMs += performance.now() - t; res(r.value); return; }
+            if (typeof r.value === 'string') phase = r.value;
             if (performance.now() - t > lim) break;
           }
         } catch (e) { rej(e); return; }
+        sliceMs += performance.now() - t;
         later(step);
       };
       step();
     });
+    const timed = (k, f) => { const t1 = performance.now(); f(); busy[k] = (busy[k] || 0) + performance.now() - t1; };
     const B = mobile ? 10 : 14;
     const build = function* () {
       const L = yield* worldGen();
-      yield;
+      yield 'campus';
       const U = campus();
-      yield;
+      yield 'built';
       return [L, U];
     };
     // compile the world's shaders a few objects at a time (against the composer's buffer, as precompile does), then
     // upload its buffers and textures a batch of objects at a time into a tiny target
     const prepare = function* () {
+      yield 'prepare:compile';
       const objs = [];
       [london.group, ucl.group].forEach((g) => g.traverse((o) => { if (o.material) objs.push(o); }));
       const all = new Set();
@@ -513,6 +529,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
         }
       }
       // upload: show one batch of the world's top-level parts at a time and draw it into the tiny target
+      yield 'prepare:upload';
       const parts = [...london.group.children, ...ucl.group.children];
       const was = parts.map((o) => o.visible);
       const prevRT = renderer.getRenderTarget();
@@ -538,16 +555,16 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       cloudU.uEmis.value = london.emTex;
       if (london.riverTex && cloudU.uRiver) cloudU.uRiver.value = london.riverTex;
       state.timing.built = Math.round(performance.now() - tb);
-      mergeCampus();
+      timed('mergeCampus', mergeCampus);
       london.group.visible = ucl.group.visible = false;
       scene.add(london.group, ucl.group);
-      liftLights();
+      timed('liftLights', liftLights);
       return slices(prepare(), B);
     }).then(() => {
       if (disposed || !london.group.parent) return;
       state.timing.prepared = Math.round(performance.now() - tb);
       // the shadow pass's depth shaders, and anything the slices missed, in one last small step
-      warmup();
+      timed('warmup', warmup);
       state.timing.shown = Math.round(performance.now() - tb);
       showWorld();
     }).catch((e) => { console.error(e); if (!disposed && london.group.parent) showWorld(); });
@@ -563,11 +580,11 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
 
   // what a frame costs the main thread (smoothed): the streamed build's slices scale with it
   // drawMs: what a drawn frame really costs (from its start to the next frame the browser can give us, so a busy GPU
-  // counts too)
-  let frameMs = 8, drawMs = 16, lastDrawn = -1e9, drawnAt = 0, measure = false;
+  // counts too); gpuMs: the same without the build's slices run in between (sliceMs), what the frame alone costs
+  let frameMs = 8, drawMs = 16, gpuMs = 16, lastDrawn = -1e9, drawnAt = 0, measure = false, sliceMs = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (measure) { drawMs += (performance.now() - drawnAt - drawMs) * 0.3; measure = false; }
+    if (measure) { const d = performance.now() - drawnAt; drawMs += (d - drawMs) * 0.3; gpuMs += (d - sliceMs - gpuMs) * 0.3; measure = false; }
     // while the world is still being built and frames are slow (a weak GPU, software rendering), draw the clouds at
     // half rate, and only a few times a second while scrolling waits for the city: the build gets the time instead
     if (!worldReady) {
@@ -741,7 +758,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     composer.render(dt);
     if (onFrame) onFrame(p, state.target, time);
     frameMs += (performance.now() - f0 - frameMs) * 0.2;
-    drawnAt = f0; measure = true;
+    drawnAt = f0; measure = true; sliceMs = 0;
   }
   raf = requestAnimationFrame(frame);
 

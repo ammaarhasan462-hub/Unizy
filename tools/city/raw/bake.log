@@ -23,20 +23,21 @@
  "rails": 404,
  "trees": 3842,
  "tree_forms": {
-  "0": 2890,
-  "1": 121,
-  "2": 18,
-  "3": 15,
-  "4": 16,
-  "6": 782
+  "0": 1406,
+  "1": 785,
+  "2": 723,
+  "3": 464,
+  "4": 161,
+  "5": 7,
+  "6": 296
  },
- "shop_points": 5042,
+ "shop_points": 5043,
  "shopfronts": [
-  2300,
-  1581,
+  2301,
+  1580,
   498,
   387,
-  223
+  225
  ],
  "eras": [
   3258,
@@ -52,11 +53,11 @@
   "type": 8119
  },
  "fronts": [
-  6161,
+  6162,
   478,
-  3931
+  3930
  ],
- "shopfront_fill": 553,
+ "shopfront_fill": 554,
  "skyline": 1716,
  "river_polys": 10,
  "docks": 4,
@@ -109,7 +110,7 @@
    2634.4
   ]
  },
- "bytes": 2772151,
+ "bytes": 2772170,
  "wilkins": {
   "x": [
    -71.1,
@@ -194,6 +195,21 @@
     -40
    ]
   }
+ },
+ "tree_inventory": {
+  "inventory": 12135,
+  "named": 1970,
+  "named_forms": {
+   "1": 664,
+   "2": 705,
+   "3": 449,
+   "4": 145,
+   "5": 7
+  },
+  "added": 0,
+  "added_forms": {},
+  "off_buildings_water": 0,
+  "mapped": 3842
  }
 }
 {
@@ -221,11 +237,13 @@
  "rails": 94,
  "trees": 2831,
  "tree_forms": {
-  "0": 944,
-  "1": 13,
-  "2": 1,
-  "5": 1,
-  "6": 1872
+  "0": 679,
+  "1": 285,
+  "2": 1102,
+  "3": 123,
+  "4": 53,
+  "5": 4,
+  "6": 585
  },
  "shop_points": 2985,
  "shopfronts": [
@@ -409,38 +427,55 @@
     192
    ]
   }
+ },
+ "tree_inventory": {
+  "inventory": 8330,
+  "named": 1552,
+  "named_forms": {
+   "1": 272,
+   "2": 1101,
+   "3": 123,
+   "4": 53,
+   "5": 3
+  },
+  "added": 0,
+  "added_forms": {},
+  "off_buildings_water": 0,
+  "mapped": 2831
  }
 }
 {
  "site": "qmul",
- "buildings": 10561,
+ "buildings": 10567,
  "heights": {
   "h": 95,
-  "lv": 5810,
-  "guess": 438,
-  "lidar": 4218
+  "lv": 5811,
+  "guess": 444,
+  "lidar": 4217
  },
  "styles": {
-  "stock": 6725,
+  "stock": 6731,
   "church": 74,
-  "concrete": 652,
+  "concrete": 653,
   "stone": 120,
-  "redbrick": 2126,
+  "redbrick": 2125,
   "glass": 222,
   "stucco": 135,
   "shed": 507
  },
- "roads": 12673,
- "bus_lanes": 141,
+ "roads": 12696,
+ "bus_lanes": 142,
  "areas": 4347,
  "rails": 287,
  "trees": 2536,
  "tree_forms": {
-  "0": 2149,
-  "2": 3,
-  "3": 1,
-  "5": 3,
-  "6": 380
+  "0": 1100,
+  "1": 283,
+  "2": 630,
+  "3": 265,
+  "4": 105,
+  "5": 27,
+  "6": 126
  },
  "shop_points": 1123,
  "shopfronts": [
@@ -448,24 +483,24 @@
   314,
   111,
   127,
-  39
+  38
  ],
  "eras": [
   2011,
   167,
-  7675,
+  7680,
   53,
-  655
+  656
  ],
  "era_by": {
   "own": 31,
   "street": 2424,
   "neighbours": 18,
-  "type": 7234
+  "type": 7240
  },
  "fronts": [
   1054,
-  7725,
+  7729,
   1219
  ],
  "shopfront_fill": 104,
@@ -524,7 +559,7 @@
    -2743.8
   ]
  },
- "bytes": 2493595,
+ "bytes": 2494692,
  "anchor": [
   "Queens' Building",
   51.523634,
@@ -542,68 +577,83 @@
     188
    ]
   }
+ },
+ "tree_inventory": {
+  "inventory": 14526,
+  "named": 1303,
+  "named_forms": {
+   "1": 283,
+   "2": 627,
+   "3": 264,
+   "4": 105,
+   "5": 24
+  },
+  "added": 0,
+  "added_forms": {},
+  "off_buildings_water": 0,
+  "mapped": 2536
  }
 }
 {
  "site": "lse",
- "buildings": 13576,
+ "buildings": 13603,
  "heights": {
-  "h": 2005,
-  "lv": 6831,
+  "h": 2034,
+  "lv": 6829,
   "guess": 222,
   "lidar": 4518
  },
  "styles": {
   "church": 156,
-  "glass": 996,
+  "glass": 1005,
   "concrete": 1079,
-  "stock": 7122,
-  "stone": 1342,
-  "redbrick": 1378,
+  "stock": 7135,
+  "stone": 1343,
+  "redbrick": 1379,
   "stucco": 1104,
-  "shed": 399
+  "shed": 402
  },
- "roads": 22437,
+ "roads": 22441,
  "bus_lanes": 253,
- "areas": 2123,
- "rails": 371,
+ "areas": 2122,
+ "rails": 370,
  "trees": 6276,
  "tree_forms": {
-  "0": 4592,
-  "1": 202,
-  "2": 229,
-  "3": 223,
-  "4": 196,
-  "5": 3,
-  "6": 831
+  "0": 2277,
+  "1": 1421,
+  "2": 1038,
+  "3": 747,
+  "4": 380,
+  "5": 29,
+  "6": 384
  },
- "shop_points": 4995,
+ "shop_points": 4998,
  "shopfronts": [
-  1684,
-  1615,
+  1687,
+  1616,
   595,
   405,
   201
  ],
  "eras": [
-  4017,
-  6304,
-  1590,
+  4031,
+  6310,
+  1592,
   792,
-  873
+  878
  ],
  "era_by": {
-  "own": 1228,
+  "own": 1230,
   "street": 2740,
-  "neighbours": 456,
-  "type": 7421
+  "neighbours": 461,
+  "type": 7429
  },
  "fronts": [
-  4798,
-  404,
-  3298
+  4797,
+  402,
+  3301
  ],
- "shopfront_fill": 466,
+ "shopfront_fill": 469,
  "skyline": 1487,
  "river_polys": 10,
  "docks": 1,
@@ -657,7 +707,7 @@
    2509.8
   ]
  },
- "bytes": 3121164,
+ "bytes": 3123730,
  "anchor": [
   "Old Building",
   51.51432,
@@ -735,68 +785,83 @@
     -923
    ]
   }
+ },
+ "tree_inventory": {
+  "inventory": 9328,
+  "named": 2762,
+  "named_forms": {
+   "1": 1219,
+   "2": 809,
+   "3": 524,
+   "4": 184,
+   "5": 26
+  },
+  "added": 0,
+  "added_forms": {},
+  "off_buildings_water": 0,
+  "mapped": 6276
  }
 }
 {
  "site": "kcl",
- "buildings": 13457,
+ "buildings": 13484,
  "heights": {
-  "h": 2335,
-  "lv": 6297,
+  "h": 2364,
+  "lv": 6295,
   "guess": 224,
   "lidar": 4601
  },
  "styles": {
   "church": 283,
-  "glass": 1070,
+  "glass": 1079,
   "concrete": 1123,
-  "stock": 6638,
+  "stock": 6651,
   "stucco": 1136,
-  "redbrick": 1361,
-  "stone": 1451,
-  "shed": 395
+  "redbrick": 1362,
+  "stone": 1452,
+  "shed": 398
  },
- "roads": 21351,
+ "roads": 21355,
  "bus_lanes": 218,
- "areas": 1972,
- "rails": 430,
+ "areas": 1971,
+ "rails": 429,
  "trees": 6490,
  "tree_forms": {
-  "0": 4515,
-  "1": 299,
-  "2": 317,
-  "3": 336,
-  "4": 238,
-  "5": 4,
-  "6": 781
+  "0": 2442,
+  "1": 1460,
+  "2": 977,
+  "3": 802,
+  "4": 406,
+  "5": 28,
+  "6": 375
  },
- "shop_points": 4995,
+ "shop_points": 4998,
  "shopfronts": [
-  1576,
-  1565,
+  1579,
+  1566,
   575,
   385,
   199
  ],
  "eras": [
-  4254,
-  5898,
-  1542,
+  4268,
+  5904,
+  1544,
   864,
-  899
+  904
  ],
  "era_by": {
-  "own": 1330,
+  "own": 1332,
   "street": 2547,
-  "neighbours": 548,
-  "type": 7086
+  "neighbours": 553,
+  "type": 7094
  },
  "fronts": [
-  4362,
-  355,
-  3111
+  4361,
+  353,
+  3114
  ],
- "shopfront_fill": 444,
+ "shopfront_fill": 447,
  "skyline": 1444,
  "river_polys": 10,
  "docks": 0,
@@ -850,7 +915,7 @@
    2476.0
   ]
  },
- "bytes": 3062114,
+ "bytes": 3064669,
  "anchor": [
   "King's Building",
   51.51153,
@@ -928,6 +993,21 @@
     -957
    ]
   }
+ },
+ "tree_inventory": {
+  "inventory": 8036,
+  "named": 2479,
+  "named_forms": {
+   "1": 1161,
+   "2": 660,
+   "3": 466,
+   "4": 168,
+   "5": 24
+  },
+  "added": 0,
+  "added_forms": {},
+  "off_buildings_water": 0,
+  "mapped": 6490
  }
 }
 textures ['brick', 'plaster', 'stone', 'concrete', 'roof']
