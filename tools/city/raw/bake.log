@@ -245,7 +245,7 @@
   "5": 4,
   "6": 585
  },
- "shop_points": 2985,
+ "shop_points": 2986,
  "shopfronts": [
   906,
   414,
@@ -613,7 +613,7 @@
   "stucco": 1104,
   "shed": 402
  },
- "roads": 22441,
+ "roads": 22446,
  "bus_lanes": 253,
  "areas": 2122,
  "rails": 370,
@@ -707,7 +707,7 @@
    2509.8
   ]
  },
- "bytes": 3123730,
+ "bytes": 3123884,
  "anchor": [
   "Old Building",
   51.51432,
@@ -821,7 +821,7 @@
   "stone": 1452,
   "shed": 398
  },
- "roads": 21355,
+ "roads": 21360,
  "bus_lanes": 218,
  "areas": 1971,
  "rails": 429,
@@ -915,7 +915,7 @@
    2476.0
   ]
  },
- "bytes": 3064669,
+ "bytes": 3064823,
  "anchor": [
   "King's Building",
   51.51153,
