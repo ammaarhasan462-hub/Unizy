@@ -1105,6 +1105,11 @@ def tree_form(t):
 
 INV_MATCH = 6.0  # m: a mapped tree takes the species of the nearest inventory tree within this
 INV_SAME = 4.0  # m: an inventory tree this near a mapped tree is that tree (not added again)
+# add the inventory's trees the map does not have: off for now. Tried 2026-12-22: 4000-11000 more trees a site, mostly
+# along the streets round the campus, where the camera passes close; city.js's budget (weighed by distance from the
+# campus) then spent itself on them, and to keep the triangles level it had to buy a third to a half fewer trees, so
+# Kensington Gardens and Mile End Park read barer from the intro's frames. See "Trees, part 4" in REFINE.md
+INV_ADD = False
 
 
 def inventory_trees(raw_site, fr, trees, tree_kind, bring, areas, kept_out, acode):
@@ -1193,7 +1198,7 @@ def inventory_trees(raw_site, fr, trees, tree_kind, bring, areas, kept_out, acod
     added, add_forms, off = 0, {}, 0
     # inventory points can repeat (a borough's record beside TfL's): one tree within 2 m
     taken = {}
-    for k, (x, z, f, hd) in enumerate(pts):
+    for k, (x, z, f, hd) in enumerate(pts if INV_ADD else ()):
         if used[k] or kept_out(x, z, 2):
             continue
         c = (int(x // 2), int(z // 2))
