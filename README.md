@@ -219,3 +219,4 @@ This replaces every note above about the trial, the weekly free answer, Pro pric
 - After a bank question is marked, "Challenge a coursemate" shares `/modules/CODE?q=<question id>&v=answer&beat=62-66` (`challenge()` in `site/assets/mark.js` and `web/components/story/tryhero.js`). The link carries the mark only, never the answer or a name.
 - The person opening it sees the mark to beat, answers the same question, then sees who won (middle of each mark range).
 - Daily totals: `beat_share`, `beat_open`, `beat_done`, `beat_won` in `site_events`.
+- `unizy.uk/beat` opens the challenge used in our own posts: it says "Unizy's practice answer got 52–56" (`&by=unizy`), which is a real mark from the live marker. Change the question or mark in `site/_redirects`.

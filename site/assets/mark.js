@@ -180,7 +180,7 @@
   // ---------- routing ----------
   function go(params, replace) {
     var u = new URL(location.href);
-    ['m', 'q', 'v', 't', 'exam', 'w', 'beat'].forEach(function (k) { u.searchParams.delete(k); });
+    ['m', 'q', 'v', 't', 'exam', 'w', 'beat', 'by'].forEach(function (k) { u.searchParams.delete(k); });
     Object.keys(params || {}).forEach(function (k) { if (params[k] != null && params[k] !== '') u.searchParams.set(k, params[k]); });
     var path = params && params.m ? MBASE + params.m : BASE;
     u.searchParams.delete('m');
@@ -213,12 +213,13 @@
   }
   // "Challenge a coursemate": a link to the same question that carries the mark to beat (?q=<id>&v=answer&beat=62-66).
   // Only the mark is in the link: never the answer or a name. state.beat lasts until this page is closed.
+  // &by=unizy (unizy.uk/beat, used in our own posts) says the mark is from Unizy's practice answer, not a coursemate.
   function readBeat(r) {
     var b = /^(\d{1,2}|100)-(\d{1,2}|100)$/.exec(new URLSearchParams(location.search).get('beat') || '');
     if (!b || !r.q || r.q === 'own' || r.q === 'start') return;
     var lo = Math.min(+b[1], +b[2]), hi = Math.max(+b[1], +b[2]);
     if (state.beat && state.beat.q === r.q && state.beat.lo === lo && state.beat.hi === hi) return;
-    state.beat = { q: r.q, lo: lo, hi: hi }; track('beat_open');
+    state.beat = { q: r.q, lo: lo, hi: hi, ours: new URLSearchParams(location.search).get('by') === 'unizy' }; track('beat_open');
   }
   function beatFor(id) { return id && state.beat && state.beat.q === id ? state.beat : null; }
   // 1: this mark beats theirs, 0: level, -1: theirs is higher (middle of each range)
@@ -241,13 +242,13 @@
   // On the question: the mark to beat. On the result: who won.
   function beatBanner() {
     var b = beatFor(state.cur && state.cur.id); if (!b) return '';
-    return '<div class="mk-beat"><b>Beat ' + b.lo + '–' + b.hi + '</b><p>A coursemate got <strong>' + b.lo + '–' + b.hi + '</strong> on this question. Write your answer and see who wins.' + (canGuest() ? ' It’s free and you don’t need an account.' : '') + '</p></div>';
+    return '<div class="mk-beat"><b>Beat ' + b.lo + '–' + b.hi + '</b><p>' + (b.ours ? 'Unizy’s practice answer' : 'A coursemate') + ' got <strong>' + b.lo + '–' + b.hi + '</strong> on this question. Write your answer and see who wins.' + (canGuest() ? ' It’s free and you don’t need an account.' : '') + '</p></div>';
   }
   function beatResult(r) {
     var b = beatFor(state.cur && state.cur.id); if (!b || r.mark_low == null) return '';
     var s = beatScore(r, b), me = r.mark_low + '–' + r.mark_high, them = b.lo + '–' + b.hi;
-    return '<div class="mk-beat ' + (s > 0 ? 'won' : s < 0 ? 'lost' : 'tie') + '"><b>' + (s > 0 ? 'You win' : s < 0 ? 'They’re still ahead' : 'It’s a draw') + '</b><p>You got <strong>' + me + '</strong>. They got <strong>' + them + '</strong>.' +
-      (s > 0 ? ' Send it back and see if they can catch you.' : s < 0 ? ' Fix the changes below and have another go.' : ' Send it to someone else to settle it.') + '</p></div>';
+    return '<div class="mk-beat ' + (s > 0 ? 'won' : s < 0 ? 'lost' : 'tie') + '"><b>' + (s > 0 ? 'You win' : s < 0 ? (b.ours ? 'Not this time' : 'They’re still ahead') : 'It’s a draw') + '</b><p>You got <strong>' + me + '</strong>. ' + (b.ours ? 'Our practice answer' : 'They') + ' got <strong>' + them + '</strong>.' +
+      (s > 0 ? (b.ours ? ' Now see if a coursemate can beat you.' : ' Send it back and see if they can catch you.') : s < 0 ? ' Fix the changes below and have another go.' : ' Send it to someone else to settle it.') + '</p></div>';
   }
   function beatBox() {
     if (!canChallenge()) return '';
