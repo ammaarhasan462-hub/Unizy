@@ -206,3 +206,16 @@ Tested with Chrome's CPU slowed 6x (a cheap student laptop). Before: the homepag
 - Dashboard tab **Quiz** (`/dashboard/quiz`): every topic of the student's modules is a set built from its flashcards (`module_flashcards`; a topic without cards yet uses its quick-recall questions), plus a whole-module set that draws 20 cards from all topics. Sets: `/dashboard/quiz/<CODE>/<topic position|all>`; modes add `/learn`, `/test`, `/match` or `/browse`.
 - Modes: **Learn** (three rounds: read each card, pick the answer out of four, then pick the prompt for an answer; a wrong pick shows the right one and what the wrong one answers), **Test** (pick the answer out of four against the clock, +5s per wrong pick, live board and leaderboard), **Match** (pair prompts with answers four at a time, +2s per wrong pair, leaderboard) and **Browse**. Wrong options come from the same topic first. Cards missed can be added to the student's spaced-repetition deck (`review_cards`) from the results screen.
 - Code: `site/assets/quiz/quiz.js` (ES module, loaded on first open by `renderQuiz()` in `dashboard.js`) and `quiz.css`. SQL: `supabase/sql/quiz.sql` — `quiz_runs` (no table policies), `quiz_submit` (re-checks the score: time + 5s/2s per miss, at least 0.4s a card, 40 runs per set and mode a day), `quiz_board` (each person's best, top 10 plus your rank), `quiz_me`, and the `quiz_topic_counts` view for the picker. Local check: `python3 tools/quiz/e2e.py` (mocked Supabase, real ECON0013 cards in `tools/quiz/fixture.py`).
+
+## Free for every student (23 Dec 2026)
+This replaces every note above about the trial, the weekly free answer, Pro prices, passes and the Winter offer.
+- Everyone signed in gets 3 answers marked and 5 tutor questions a day (UK days). Numbers: `ai_settings.free_daily_assess`, `free_daily_actions`. SQL: `supabase/sql/free_for_all.sql`.
+- Nothing is sold. `/pricing` is now the "It's free" page and the Stripe links are gone from the site's config. The payment links themselves still exist in Stripe until they're switched off there.
+- **Boost** is the old Pro tier (still `tier: 'pro'` in the database): up to 30 answers a day. It comes from society codes, coursemate invites and shared marked answers. Codes already given out keep their dates.
+- `ai_settings.daily_budget_gbp` still caps what the whole site can spend in a day, whatever each student has left.
+- Visitors still get 1 marked answer per browser without an account. The marker allows 12 per network a day (was 2, too few for shared campus wifi) and 60 a day in total.
+
+## Challenge a coursemate (23 Dec 2026)
+- After a bank question is marked, "Challenge a coursemate" shares `/modules/CODE?q=<question id>&v=answer&beat=62-66` (`challenge()` in `site/assets/mark.js` and `web/components/story/tryhero.js`). The link carries the mark only, never the answer or a name.
+- The person opening it sees the mark to beat, answers the same question, then sees who won (middle of each mark range).
+- Daily totals: `beat_share`, `beat_open`, `beat_done`, `beat_won` in `site_events`.

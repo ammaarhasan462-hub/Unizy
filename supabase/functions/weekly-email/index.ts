@@ -1,5 +1,5 @@
 // Unizy weekly email (Monday morning): each student's revision plan for the week (their 2 weakest topics per module,
-// nearest exam first), whether their free weekly marked answer is ready, and an exam countdown.
+// nearest exam first), their free daily marking, and an exam countdown.
 // No AI: the plan comes from rpc weekly_plan. Sent with Resend from noreply@unizy.uk.
 //   POST (header x-ops-key = ops_keys 'deepen')   -> sends this week's batch (pg_cron calls it on Mondays)
 //   POST { dry: true } with the same header       -> returns the emails it would send, sends nothing
@@ -32,7 +32,7 @@ function build(u: any) {
 <div style="font-size:14px;color:#44534D;margin:0 0 6px">This week, practise:</div><ul style="margin:0;padding-left:18px;font-size:14.5px;line-height:1.45">${topics}</ul>
 <a href="${SITE}/dashboard/practice/${encodeURIComponent(m.code)}?q=start" style="display:inline-block;margin-top:10px;background:#17302A;color:#F1DDA9;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:999px;font-size:14px">Start a 5-minute question →</a></div>`;
   }).join("");
-  const lead = free ? `<p style="margin:0 0 14px;line-height:1.55"><b>Your free marked answer for this week is ready.</b> Use it on one of the topics below and see exactly what would move you up a class.</p>`
+  const lead = free ? `<p style="margin:0 0 14px;line-height:1.55"><b>You get 3 answers marked a day, free.</b> Use one on a topic below and see exactly what would move you up a class.</p>`
     : `<p style="margin:0 0 14px;line-height:1.55">Here’s where to spend your practice time this week, starting with your weakest topics.</p>`;
   const body = plan.length ? lead + rows : `<p style="margin:0 0 14px;line-height:1.55">Add your modules and every Monday you’ll get a short plan: your two weakest topics in each, and a 5-minute question to start on.</p>
 <a href="${SITE}/dashboard/account#course" style="display:inline-block;background:#17302A;color:#F1DDA9;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:999px;font-size:14px">Add my modules →</a>`;
@@ -41,7 +41,7 @@ function build(u: any) {
 <div style="background:#fff;border-radius:18px;padding:22px 20px"><h1 style="font-size:20px;margin:0 0 12px">Hi ${name}, here’s your week</h1>${body}
 <p style="margin:16px 0 0;font-size:13.5px;color:#5D6D67;line-height:1.5">Add your exam dates on each module’s page and this email will count down to them.</p></div>
 <p style="font-size:12px;color:#5D6D67;line-height:1.5;margin:14px 4px 0">You’re getting this because you have a Unizy account. One email a week, on Mondays. <a href="${unsub}" style="color:#5D6D67">Unsubscribe</a> · Unizy, London</p></div></body></html>`;
-  const text = `Hi ${u.name || "there"},\n\n` + (plan.length ? (free ? "Your free marked answer for this week is ready.\n\n" : "") + plan.map((m) =>
+  const text = `Hi ${u.name || "there"},\n\n` + (plan.length ? (free ? "You get 3 answers marked a day, free.\n\n" : "") + plan.map((m) =>
     `${m.code} ${m.title}${m.days != null ? ` (exam in ${weeks(m.days)})` : ""}\nThis week: ${(m.topics || []).map((t: any) => t.title).join("; ")}\n${SITE}/dashboard/practice/${m.code}?q=start`).join("\n\n")
     : `Add your modules for a weekly plan: ${SITE}/dashboard/account#course`) + `\n\nUnsubscribe: ${unsub}`;
   return { subject, html, text, unsub };

@@ -237,7 +237,7 @@
 
   window.unizyTutor = { use: function (name) { return Promise.resolve(name === 'sample' && Auth.session ? sample : null); } };
 
-  // ---------------- plan (free / trial / Pro) ----------------
+  // ---------------- plan (free, or Boost: tier 'pro') ----------------
   function fmtDay(iso) { try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
   var Plan = {
     data: null, busy: false,
@@ -251,10 +251,8 @@
     },
     label: function () {
       var d = Plan.data; if (!d) return '';
-      if (d.tier === 'pro') return 'Unizy Pro' + (d.plan === 'monthly' ? (d.renews ? ', renews ' : ', ends ') + fmtDay(d.until) : ' (' + (d.plan === 'year' ? 'year pass' : 'exam pass') + '), until ' + fmtDay(d.until));
-      if (d.tier === 'trial') return 'Free trial, ends ' + fmtDay(d.until) + ': ' + Math.max(0, d.assessLeft) + ' of ' + d.assessPerDay + ' markings and ' + Math.max(0, d.actionsLeft) + ' of ' + d.actionsPerDay + ' tutor questions left today';
-      if (d.trialOver) return 'Your free trial has ended. Go Pro to use marking and the tutor.';
-      return 'Free plan: ' + Math.max(0, d.actionsLeft) + ' of ' + d.actionsPerWeek + ' tutor actions and ' + Math.max(0, d.assessLeft) + ' of ' + d.assessPerWeek + ' Assess marking left this week';
+      if (d.tier === 'pro') return 'Boost until ' + fmtDay(d.until) + ': up to 30 answers marked a day';
+      return 'Free. Left today: ' + Math.max(0, d.assessLeft) + ' of ' + d.assessPerDay + ' marked answers and ' + Math.max(0, d.actionsLeft) + ' of ' + d.actionsPerDay + ' tutor questions';
     }
   };
   var toastEl = null;
@@ -268,7 +266,7 @@
     document.body.appendChild(toastEl);
     if (ms) { var mine = toastEl; setTimeout(function () { if (toastEl === mine) { mine.remove(); toastEl = null; } }, ms); }
   }
-  function showUpgrade(msg) { toast(msg || 'You’ve reached your free limit.', 'See Pro plans', '/pricing'); }
+  function showUpgrade(msg) { toast(msg || 'You’ve reached today’s limit. You get more after midnight (UK time).', 'How the limit works', '/pricing'); }
 
   // ---------------- account UI ----------------
   var Account = {
@@ -335,7 +333,7 @@
           el('span', { style: 'font-size:15px;font-weight:700;line-height:1.4' }, [Plan.label()])
         ]);
         if (pd.tier !== 'free' && pd.unitsLeft != null) planBox.appendChild(el('span', { style: 'font-size:13px;color:#34463F' }, ['tutor allowance left today: ' + Math.max(0, pd.unitsLeft) + '.']));
-        if (pd.tier !== 'pro') planBox.appendChild(el('a', { href: '/pricing', style: btn + 'text-decoration:none;text-align:center;border:none;background:#17302A;color:#fff;box-shadow:0 3px 0 #B8862F' }, [pd.tier === 'trial' ? 'Keep Pro after your trial' : 'Upgrade to Pro']));
+        if (pd.tier !== 'pro') planBox.appendChild(el('a', { href: '/dashboard/account', style: 'font-size:14px;font-weight:600;color:#17302A' }, ['Invite a coursemate and you both get 7 days of Boost']));
         else if (pd.plan === 'monthly' && CFG.stripe && CFG.stripe.portal) planBox.appendChild(el('a', { href: CFG.stripe.portal + (s.user && s.user.email ? '?prefilled_email=' + encodeURIComponent(s.user.email) : ''), target: '_blank', rel: 'noopener', style: 'font-size:14px;font-weight:600;color:#17302A' }, ['Manage or cancel your subscription']));
         card.appendChild(planBox);
       } else Plan.refresh();
@@ -520,8 +518,8 @@
           Sync.rest('rpc/touch_activity', { method: 'POST', body: '{}' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.excluded) { try { localStorage.setItem('unizy:notrack', '1'); } catch (e) {} } }).catch(function () {});
           if (/[?&]upgraded=1/.test(location.search)) {
             history.replaceState(null, '', location.pathname + location.hash);
-            toast('Payment received. Switching on Unizy Pro…');
-            var tries = 0, check = function () { Plan.refresh().then(function (d) { if (d && d.tier === 'pro') toast('You’re on Unizy Pro. Enjoy the full tutor and marking!', null, null, 7000); else if (++tries < 20) setTimeout(check, 3000); else toast('Your payment went through, but Pro hasn’t switched on yet. Refresh in a minute, or email ' + CFG.contactEmail + '.'); }); };
+            toast('Switching on Boost…');
+            var tries = 0, check = function () { Plan.refresh().then(function (d) { if (d && d.tier === 'pro') toast('Boost is on: up to 30 answers marked a day.', null, null, 7000); else if (++tries < 20) setTimeout(check, 3000); else toast('Boost hasn’t switched on yet. Refresh in a minute, or email ' + CFG.contactEmail + '.'); }); };
             setTimeout(check, 1500);
           }
           Sync.pull().then(function (all) {

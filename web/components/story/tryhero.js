@@ -4,7 +4,7 @@
 //   Marking the untouched sample doesn't use up the visitor's one free mark, and its result is kept on the device so
 //   pressing Mark again on it costs nothing. "Clear it and write your own" empties the box; their own answer is the
 //   free mark (no account), saved to their account after sign-up.
-// Also: find-your-module search over the full packs, trust lines, pricing line and a real weekly count of marked answers.
+// Also: find-your-module search over the full packs, trust lines, the "it's free" line and a real weekly count of marked answers.
 // Plain JS (no React), mounted by mountStory() in story.js.
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -156,7 +156,7 @@ export const TRY_HTML = `
       <ul class="th-trust">
         <li><b>Built by a UCL student</b> who wanted the mark scheme too</li>
         <li><b>Your answers stay private.</b> Only you can see them</li>
-        <li><b>Free to start:</b> 1 answer marked with no sign-up, then 3 days free. Pro is £3.99 a month, or £12 for the whole exam season. <a href="#pricing">Pricing</a></li>
+        <li><b>Free for every student:</b> 1 answer marked with no sign-up, then 3 a day with an account. No card, nothing to buy</li>
       </ul>
       <p class="th-week" data-week hidden></p>
       <p class="th-week" data-acc hidden></p>
@@ -199,14 +199,14 @@ function saveHtml(kind, r) {
   let head, perks;
   if (kind === 'busy') {
     head = 'Free marking is busy right now';
-    perks = ['Sign up free and get 3 marked answers a day for 3 days', 'Then 1 free marked answer every week, and a plan for your weakest topics every Monday', 'No password and no card'];
+    perks = ['Sign up free and get 3 answers marked every day', 'A plan for your weakest topics every Monday', 'No password and no card'];
   } else if (kind === 'limit') {
     head = 'Keep practising, free';
-    perks = ['You’ve used your free marked answer. Sign up and get 3 marked answers a day for 3 days', 'Then 1 free marked answer every week, and a plan for your weakest topics every Monday', 'Your answer is kept, ready to mark'];
+    perks = ['You’ve used your go without an account. Sign up free and get 3 answers marked every day', 'A plan for your weakest topics every Monday', 'Your answer is kept, ready to mark'];
   } else {
     const c = r && r.class, nx = NEXTCLS[c];
     head = c ? `Save your ${c === 'Fail' ? 'mark' : c}${nx ? ` and see how to reach ${nx}` : ''}` : 'Save this mark';
-    perks = ['Keep this mark and the feedback in your own account', 'Rewrite your weakest paragraph and watch your mark move', 'A plan for your weakest topics every Monday, and 1 free marked answer every week'];
+    perks = ['Keep this mark and the feedback in your own account', 'Rewrite your weakest paragraph and watch your mark move', '3 more answers marked every day, free, and a plan for your weakest topics every Monday'];
   }
   const compact = kind === 'end';
   return `<form class="th-save${compact ? ' end' : ''}" data-save-form="${kind}" novalidate>
@@ -239,6 +239,9 @@ function resultHtml(r, answer, opts) {
   <div class="th-sec"><h3>3 changes to go up a class</h3>
     <ol class="th-chg">${changes.map((c) => `<li>${esc(firstSentence(c.change))}</li>`).join('')}</ol>
   </div>
+  ${!opts.sample && q.id && r.mark_low != null ? `<div class="th-beat"><b>Think a coursemate could beat ${range}?</b>
+    <p>Send them the same question with your mark to beat. They won’t see your answer or your name.</p>
+    <button type="button" class="uz-btn uz-btn-gold" data-beat="${esc(`${q.code}|${q.id}|${r.mark_low}-${r.mark_high}`)}"><span>Challenge a coursemate</span>${ARROW}</button><p class="th-beatmsg" role="status" hidden></p></div>` : ''}
   <div class="th-cta">
     ${opts.sample
       ? `<button type="button" class="uz-btn uz-btn-gold" data-own><span>Now mark my own answer free</span>${ARROW}</button>
@@ -342,6 +345,16 @@ export function mountTry(root, opts = {}) {
     track(kind === 'limit' ? 'guest_limit_email' : 'hero_save_email');
     location.href = `/signup?send=1&email=${encodeURIComponent(em)}&next=${encodeURIComponent(next)}`;
   });
+  // "Challenge a coursemate": the same question with the mark to beat (the module page reads ?beat=, see site/assets/mark.js)
+  function challenge(btn) {
+    const [code, id, mark] = btn.getAttribute('data-beat').split('|');
+    const link = `https://unizy.uk/modules/${code}?q=${encodeURIComponent(id)}&v=answer&beat=${mark}`, text = `I got ${mark.replace('-', '–')} on this ${code} question. Can you beat it? Free, no sign-up:`;
+    track('beat_share');
+    const say = (m) => { const e = btn.parentElement.querySelector('.th-beatmsg'); if (e) { e.hidden = false; e.textContent = m; } };
+    const copy = () => { (navigator.clipboard ? navigator.clipboard.writeText(`${text} ${link}`) : Promise.reject()).then(() => say('Link copied. Paste it in your course group chat.'), () => say(link)); };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ text, url: link }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+    else copy();
+  }
   function showResult(r, answer, sample, q, extra) {
     card.innerHTML = resultHtml(r, answer, Object.assign({ sample, q: q || Q }, extra || {}));
     card.classList.add('res');
@@ -368,6 +381,7 @@ export function mountTry(root, opts = {}) {
     // "Try your own" from a marked sample: back to the question with an empty box, ready to type
     if (t.hasAttribute('data-own')) { card.classList.remove('res'); ls.set(dkey(), ''); showQuestion(true); return; }
     if (t.hasAttribute('data-back')) { card.classList.remove('res'); showQuestion(true); return; }
+    if (t.hasAttribute('data-beat')) { challenge(t); return; }
     if (t.hasAttribute('data-save')) { track('hero_save'); return; }
     if (t.dataset.trackLocal) { track(t.dataset.trackLocal); return; }
     if (t.hasAttribute('data-mark')) submit();

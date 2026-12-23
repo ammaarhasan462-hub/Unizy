@@ -181,7 +181,7 @@ body{margin:0}
 <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #34463F">{{cx.imp.intro}}</p>
 <sc-if value="{{cx.imp.signedOut}}">
 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px; border-radius: 14px; background: #F4F4EF">
-<span style="flex: 1 1 220px; font-size: 14px; line-height: 1.5">Sign up free (or log in) to use 1-click setup. Your new account comes with a 3-day free trial.</span>
+<span style="flex: 1 1 220px; font-size: 14px; line-height: 1.5">Sign up free (or log in) to use 1-click setup. It’s free for every student.</span>
 <button onClick="{{cx.imp.signup}}" style="font: inherit; font-size: 14px; font-weight: 700; padding: 10px 16px; border-radius: 999px; border: none; background: {{theme.btn}}; color: {{theme.onBtn}}; cursor: pointer">Sign up free</button>
 <button onClick="{{cx.imp.login}}" style="font: inherit; font-size: 14px; font-weight: 700; padding: 10px 16px; border-radius: 999px; border: 1.5px solid #17302A; background: #FFFFFF; color: #17302A; cursor: pointer">Log in</button>
 </div>
@@ -208,7 +208,7 @@ body{margin:0}
 <button onClick="{{cx.imp.run}}" style="font: inherit; font-size: 16px; font-weight: 700; padding: 14px 22px; min-height: 48px; border-radius: 999px; border: none; background: {{theme.btn}}; color: {{theme.onBtn}}; cursor: pointer; align-self: flex-start">{{cx.imp.runLabel}}</button>
 </sc-if>
 <sc-if value="{{cx.imp.hasErr}}">
-<div style="font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; background: #FBEDEF; color: #7A0C1D">{{cx.imp.err}} <sc-if value="{{cx.imp.upgrade}}"><a href="/pricing" style="color: #17302A; font-weight: 700">See Pro plans</a></sc-if></div>
+<div style="font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; background: #FBEDEF; color: #7A0C1D">{{cx.imp.err}} <sc-if value="{{cx.imp.upgrade}}"><a href="/pricing" style="color: #17302A; font-weight: 700">How the daily limit works</a></sc-if></div>
 </sc-if>
 </sc-if>
 <sc-if value="{{cx.imp.isReading}}">
@@ -713,7 +713,7 @@ body{margin:0}
 <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 700">Lecture title</span><input data-lp-title type="text" maxlength="120" value="{{pk.lp.title}}" onChange="{{pk.lp.onTitle}}" placeholder="e.g. Lecture 4: Consumer choice" style="font: inherit; font-size: 15px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #C8D1CB; min-height: 44px; box-sizing: border-box; width: 100%"></label>
 <button onClick="{{pk.lp.build}}" style="font: inherit; font-size: 15px; font-weight: 800; align-self: flex-start; padding: 12px 22px; min-height: 46px; border-radius: 999px; border: none; background: {{theme.btn}}; color: {{theme.onBtn}}; cursor: pointer">Build the study pack</button>
 </sc-if>
-<sc-if value="{{pk.lp.hasErr}}"><div style="font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: #FBEDEF; color: #7A0C1D">{{pk.lp.err}} <sc-if value="{{pk.lp.upgrade}}"><a href="/pricing" style="color: #17302A; font-weight: 700">See Pro plans</a></sc-if></div></sc-if>
+<sc-if value="{{pk.lp.hasErr}}"><div style="font-size: 14px; line-height: 1.5; padding: 10px 12px; border-radius: 12px; background: #FBEDEF; color: #7A0C1D">{{pk.lp.err}} <sc-if value="{{pk.lp.upgrade}}"><a href="/pricing" style="color: #17302A; font-weight: 700">How the daily limit works</a></sc-if></div></sc-if>
 </sc-if>
 <sc-if value="{{pk.lp.isBuilding}}">
 <div style="display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 16px; background: {{theme.tint}}">
@@ -1828,7 +1828,7 @@ Notes file
 <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #34463F">{{cx.imp.intro}}</p>
 <sc-if value="{{cx.imp.signedOut}}">
 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 14px; border-radius: 14px; background: #F4F4EF">
-<span style="flex: 1 1 220px; font-size: 14px; line-height: 1.5">Sign up free (or log in) to use 1-click setup. Your new account comes with a 3-day free trial.</span>
+<span style="flex: 1 1 220px; font-size: 14px; line-height: 1.5">Sign up free (or log in) to use 1-click setup. It’s free for every student.</span>
 <button onClick="{{cx.imp.signup}}" style="font: inherit; font-size: 14px; font-weight: 700; padding: 10px 16px; border-radius: 999px; border: none; background: {{theme.btn}}; color: {{theme.onBtn}}; cursor: pointer">Sign up free</button>
 <button onClick="{{cx.imp.login}}" style="font: inherit; font-size: 14px; font-weight: 700; padding: 10px 16px; border-radius: 999px; border: 1.5px solid #17302A; background: #FFFFFF; color: #17302A; cursor: pointer">Log in</button>
 </div>
@@ -1855,7 +1855,7 @@ Notes file
 <button onClick="{{cx.imp.run}}" style="font: inherit; font-size: 16px; font-weight: 700; padding: 14px 22px; min-height: 48px; border-radius: 999px; border: none; background: {{theme.btn}}; color: {{theme.onBtn}}; cursor: pointer; align-self: flex-start">{{cx.imp.runLabel}}</button>
 </sc-if>
 <sc-if value="{{cx.imp.hasErr}}">
-<div style="font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; background: #FBEDEF; color: #7A0C1D">{{cx.imp.err}} <sc-if value="{{cx.imp.upgrade}}"><a href="/pricing" style="color: #17302A; font-weight: 700">See Pro plans</a></sc-if></div>
+<div style="font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 12px; background: #FBEDEF; color: #7A0C1D">{{cx.imp.err}} <sc-if value="{{cx.imp.upgrade}}"><a href="/pricing" style="color: #17302A; font-weight: 700">How the daily limit works</a></sc-if></div>
 </sc-if>
 </sc-if>
 <sc-if value="{{cx.imp.isReading}}">
@@ -2130,7 +2130,7 @@ Notes file
 <div role="status" style="margin: 14px 18px 0; padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5; background: {{fg.noticeBg}}; display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
 <span style="flex: 1 1 220px">{{fg.notice}}</span>
 <sc-if value="{{fg.noticeUpgrade}}" hint-placeholder-val="{{ false }}">
-<a href="/pricing" style="font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; background: #17302A; color: #FFFFFF; text-decoration: none">See Pro plans</a>
+<a href="/pricing" style="font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; background: #17302A; color: #FFFFFF; text-decoration: none">How the daily limit works</a>
 </sc-if>
 <button onClick="{{fg.clearNotice}}" aria-label="Dismiss" style="font: inherit; border: none; background: none; font-size: 18px; cursor: pointer; padding: 0 4px">×</button>
 </div>
@@ -3471,14 +3471,14 @@ Notes file
 <nav class="ux-foot-links" aria-label="Footer">
 <sc-for list="{{dirSections}}" as="fd" hint-placeholder-count="6"><a href="{{fd.href}}">{{fd.label}}</a></sc-for>
 </nav>
-<span class="ux-foot-fine"><a href="/">unizy.uk</a> · <a href="/pricing">Pricing</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · Not affiliated with any university.</span>
+<span class="ux-foot-fine"><a href="/">unizy.uk</a> · <a href="/pricing">It’s free</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · Not affiliated with any university.</span>
 </div>
 </footer>
 </div>
 </sc-if>
 
 </div>
-</script><script>window.UNIZY_CONFIG={"supabaseUrl": "https://aayelwhshiboqyjdhnst.supabase.co", "anonKey": "sb_publishable_eJrU8D7FBn0o8vs0cgfPmw_0ZJzmqVE", "contactEmail": "hello@unizy.uk", "stripe": {"monthly": "https://buy.stripe.com/7sYcN62gF2SW9Hx5HDaZi00", "year": "https://buy.stripe.com/28E7sMg7vgJM3j91rnaZi01", "exam": "https://buy.stripe.com/8x2eVe8F3fFIf1Ree9aZi02", "portal": "https://billing.stripe.com/p/login/7sYcN62gF2SW9Hx5HDaZi00"}};</script><script src="/assets/runtime.js?v=19"></script><script src="/assets/web.js?v=21"></script><script src="/assets/social.js?v=19"></script><script src="/assets/campus.js?v=20"></script><script src="/assets/rooms.js?v=19"></script><script src="/assets/packs.js?v=19"></script><script src="/assets/play.js?v=10"></script><script src="/assets/welcome.js?v=1"></script><script>
+</script><script>window.UNIZY_CONFIG={"supabaseUrl": "https://aayelwhshiboqyjdhnst.supabase.co", "anonKey": "sb_publishable_eJrU8D7FBn0o8vs0cgfPmw_0ZJzmqVE", "contactEmail": "hello@unizy.uk", "stripe": {}};</script><script src="/assets/runtime.js?v=19"></script><script src="/assets/web.js?v=22"></script><script src="/assets/social.js?v=19"></script><script src="/assets/campus.js?v=20"></script><script src="/assets/rooms.js?v=19"></script><script src="/assets/packs.js?v=19"></script><script src="/assets/play.js?v=10"></script><script src="/assets/welcome.js?v=1"></script><script>
 // Unizy medical diagrams and ECG strips. Pure functions returning SVG data URIs.
 // Pasted into app.html's Component class as static methods (keep in sync with the copy there).
 // UZDIAG:BEGIN (generated from coverage/diagrams.js by coverage/sync_diagrams.py; edit that file, not this copy)

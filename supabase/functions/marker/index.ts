@@ -715,7 +715,7 @@ async function startQueued(service: any, key: string) {
 }
 
 // ---------- signed-out "try one marked answer" ----------
-const GUEST_PER_NET = 2, GUEST_DAILY = 60, GUEST_MAX_ANSWER = 9_000;
+const GUEST_PER_NET = 12, GUEST_DAILY = 60, GUEST_MAX_ANSWER = 9_000;
 async function sha256(t: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
   return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -1009,8 +1009,8 @@ Deno.serve(async (req) => {
     const take = await guestTake(service, net);
     if (!take.ok) {
       EdgeRuntime.waitUntil(countEvent(service, "guest_mark_used"));
-      if (take.reason === "net") return json(429, { code: "guest_used", message: "You’ve used your free marked answer. Sign up free to keep going: 3 days of marking with no card needed." });
-      return json(429, { code: "guest_busy", message: "Free tries are busy right now. Sign up free to get your answer marked: 3 days of marking with no card needed." });
+      if (take.reason === "net") return json(429, { code: "guest_used", message: "You’ve used your go without an account. Sign up free and get 3 answers marked every day, no card needed." });
+      return json(429, { code: "guest_busy", message: "Tries without an account are busy right now. Sign up free and get 3 answers marked every day, no card needed." });
     }
     const minutes = Number.isFinite(+body.minutes) && +body.minutes > 0 ? Math.min(600, Math.round(+body.minutes)) : null;
     const refund = () => guestRefund(service, net);
@@ -1170,11 +1170,11 @@ ${material}
         return json(503, { code: "ai_paused", message: BUDGET_MSG });
       }
       const msg: Record<string, string> = {
-        free_assess: "You’ve used this week’s free marking. Go Pro for unlimited marking, or your free marking comes back on Monday.",
+        free_assess: "That’s your marked answers for today. You get more after midnight (UK time).",
         daily: "You’ve reached today’s marking limit. It resets at midnight (UK time).",
         global: "The marker is very busy today. Please try again tomorrow.",
       };
-      return json(429, { code: "rate_limited", reason: take.reason, upgrade: !!take.upgrade || take.reason === "free_assess", message: take.message || msg[take.reason] || msg.daily });
+      return json(429, { code: "rate_limited", reason: take.reason, upgrade: !!take.upgrade, message: take.message || msg[take.reason] || msg.daily });
     }
     const refund = () => service.rpc("ai_refund_plan", { p_user: user.id, p_units: 2, p_kind: "assess", p_tier: take.tier });
 

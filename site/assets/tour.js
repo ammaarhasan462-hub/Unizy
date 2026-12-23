@@ -30,9 +30,8 @@
 
   function steps(c) {
     var plan = c.plan || {};
-    var planLine = plan.tier === 'pro' ? 'You’re on Pro, so marking and your tutor are ready whenever you are.'
-      : plan.tier === 'trial' ? 'Your free trial includes ' + (plan.assessPerDay || 3) + ' markings and ' + (plan.actionsPerDay || 3) + ' tutor questions a day' + (plan.until ? ', until ' + new Date(plan.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '') + '. Notes, flashcards and quick recall are always free.'
-      : 'Notes, flashcards and quick recall are always free. Marking and your tutor come with Pro.';
+    var planLine = plan.tier === 'pro' ? 'You have Boost, so you can get up to 30 answers marked a day.'
+      : 'It’s all free: ' + (plan.assessPerDay || 3) + ' answers marked and ' + (plan.actionsPerDay || 5) + ' tutor questions a day, with practice questions and flashcards as often as you like.';
     return [
       { id: 'welcome', kick: 'Welcome to Unizy', title: 'Here’s how your dashboard gets you a better mark', body: 'A quick look at what each part does, why it helps and how to use it. It takes about a minute and you’ll only see it once.', ill: 'welcome', next: 'Show me' },
       { id: 'next', target: '.hm-next', title: 'Start with the question that matters most', body: 'Every day, <b>Next up</b> on Home picks one question for you: your nearest exam first, then your weakest topic, at the right level for where you are.', why: 'No more opening your notes and wondering where to begin. Press the button and you’re revising the thing most likely to move your mark.', ill: 'next' },

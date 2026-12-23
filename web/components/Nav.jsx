@@ -8,7 +8,7 @@ const LINKS = [
   ['How it works', '#how'],
   ['Features', '#features'],
   ['Find your module', '/mark'],
-  ['Pricing', '#pricing'],
+  ['It’s free', '#pricing'],
   ['FAQ', '#faq'],
   ['Code', '#code'],
 ];

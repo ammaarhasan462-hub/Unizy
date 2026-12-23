@@ -6,7 +6,7 @@
 //
 // Society code links (unizy.uk/?code=RUMSISOC, as sent to societies) skip the homepage: signed-out visitors go straight
 // to sign-up with the code applied (/signup?code=…&ref=society, the same page as /join/CODE), and signed-in students
-// go to /dashboard?code=…, which switches Pro on. A ?ref= on the link is kept. The homepage's "Got a society code?" box
+// go to /dashboard?code=…, which switches Boost on. A ?ref= on the link is kept. The homepage's "Got a society code?" box
 // is still there for typing a code in by hand (/code).
 //
 // html.lite = the simple homepage (the phone layout, no moving backgrounds or idle animation), for slower machines:

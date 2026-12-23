@@ -1087,3 +1087,13 @@ html.mk-lock{overflow:hidden}
 .sg-tag{font-style:normal;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#8A5E1E}
 .sg-acts{display:flex;gap:6px;flex-wrap:wrap}
 @media (max-width:600px){.sg-list li{grid-template-columns:1fr}}
+/* "Challenge a coursemate": the mark to beat, who won, and the box that sends the link */
+.mk-beat{border:1.5px solid #17302A;background:#17302A;color:#fff;border-radius:14px;padding:14px 16px;margin:10px 0 14px}
+.mk-beat b{display:block;font-size:19px;line-height:1.25;color:#F1DDA9}
+.mk-beat p{margin:4px 0 0;font-size:15px;line-height:1.5;color:#fff}
+.mk-beat strong{white-space:nowrap}
+.mk-beat.lost,.mk-beat.tie,.mk-beat.send{background:#FBF5E7;border-color:#B8862F;color:#17302A}
+.mk-beat.lost b,.mk-beat.tie b,.mk-beat.send b,.mk-beat.lost p,.mk-beat.tie p,.mk-beat.send p{color:#17302A}
+.mk-beat.won,.mk-beat.lost,.mk-beat.tie{margin-top:14px}
+.mk-beat.send{margin:22px 0}.mk-beat.send .mk-row{margin-top:12px;align-items:center}
+.mk-beatmsg:empty{display:none}

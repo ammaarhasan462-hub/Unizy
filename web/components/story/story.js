@@ -126,7 +126,7 @@ const NUMS = `
   ${mq('mq', mqHtml(A.mq), 'mq-b rev', 34)}
 </section>`;
 
-// The page is split round the plans (Dec 2026): the try-it hero, then Free and Pro straight away so visitors see what
+// The page is split round the plans (Dec 2026): the try-it hero, then what it costs (nothing) straight away so visitors see what
 // an account gets them, then How it works, the gap and the numbers. STORY_TOP (all three) is kept for the test page.
 export const STORY_HERO = `<div class="uz" data-uz>${TRY_HTML}</div>`;
 export const STORY_MID = `<div class="uz" data-uz>${SPLIT}${GAP}${NUMS}</div>`;

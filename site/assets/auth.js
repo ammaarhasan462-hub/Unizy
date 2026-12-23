@@ -11,7 +11,7 @@
   var next = params.get('next') || '/dashboard';
   if (!/^\/(?!\/)[\w\-./?=&%#]*$/.test(next)) next = '/dashboard';
   var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-  // A society code (/join/CODE → ?code=, or one remembered earlier) turns sign-up and log-in into a "your free Pro is
+  // A society code (/join/CODE → ?code=, or one remembered earlier) turns sign-up and log-in into a "your Boost is
   // ready" page: the code is already applied, the sign-up form sits right under it, and the course's modules show as
   // locked cards (tapping or swiping them points back to sign-up). The dashboard redeems the code once they're in.
   var PROMO = null;
@@ -293,7 +293,7 @@
     ]);
   }
 
-  // ---------- society code: "your free Pro is ready" ----------
+  // ---------- society code: "your Boost is ready" ----------
   var promoCss = false;
   function addPromoCss() {
     if (promoCss) return; promoCss = true;
@@ -339,8 +339,8 @@
       var until = d.until_text || '';
       slot.appendChild(el('p', { class: 'pc-badge' }, [el('i', { text: '✓', 'aria-hidden': 'true' }), (d.label || 'Society') + ' code applied']));
       slot.appendChild(mode === 'signup'
-        ? h1('Your free Pro is ready', 'Sign up with your email and Pro switches on straight away, free until ' + until + '. No card, no password.')
-        : h1('Log in to claim your free Pro', 'Your code is applied. Log in and Pro switches on straight away, free until ' + until + '.'));
+        ? h1('Your Boost is ready', 'Sign up with your email and get up to 30 answers marked a day until ' + until + '. No card, no password.')
+        : h1('Log in to switch on Boost', 'Your code is applied. Log in and get up to 30 answers marked a day until ' + until + '.'));
       var mods = d.modules || [];
       if (!mods.length || !form.parentNode) return;
       var total = mods.reduce(function (a, m) { return a + (m.questions || 0); }, 0);
@@ -374,7 +374,7 @@
   // ---------- already signed in ----------
   function signedIn(s) {
     // already signed in with a society code waiting: the dashboard applies it, so go straight there
-    if (PROMO) { render([h1('Adding your free Pro…', 'Taking you to your dashboard.')]); go(); return; }
+    if (PROMO) { render([h1('Switching on Boost…', 'Taking you to your dashboard.')]); go(); return; }
     var who = (s.user && (s.user.name || s.user.email)) || 'your account';
     var out = el('button', { type: 'button', class: 'btn ghost', text: 'Log out' });
     out.addEventListener('click', function () {
@@ -478,7 +478,7 @@
     }
     form.addEventListener('submit', function (e) { e.preventDefault(); send(); });
     var oa = oauthBlock();
-    var head = h1('Create your free account', 'Get your answers marked against your department’s own criteria. Free, no card needed.'), slot = PROMO ? el('div') : head;
+    var head = h1('Create your free account', 'Get 3 answers marked every day against your uni’s grade bands. No card, nothing to buy.'), slot = PROMO ? el('div') : head;
     render([slot, oa[0], oa[1], form,
       el('p', { class: 'switch' }, ['Already have an account? ', el('a', { href: link('/login'), text: 'Log in' })]), legal()]);
     if (PROMO) promoView('signup', slot, form, email.input, head);

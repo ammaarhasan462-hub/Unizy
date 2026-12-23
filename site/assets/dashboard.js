@@ -930,9 +930,9 @@
   }
   function planChip() {
     var p = S.plan; if (!p) return '';
-    if (p.tier === 'pro') return '<span class="db-chip pro">Pro</span>';
-    if (p.tier === 'trial') return '<a class="db-chip trial" href="/pricing" title="3 markings and 3 tutor questions a day during your trial">Free trial until ' + esc(day(p.until)) + '<span> · Upgrade</span></a>';
-    return '<a class="db-chip ended" href="/pricing" title="1 answer marked free every week">Free plan<span> · Upgrade</span></a>';
+    if (p.tier === 'pro') return '<span class="db-chip pro" title="Up to 30 answers marked a day">Boost</span>';
+    var left = Math.max(0, +p.assessLeft || 0);
+    return '<a class="db-chip trial" href="/dashboard/account" title="' + (p.assessPerDay || 3) + ' answers marked and ' + (p.actionsPerDay || 5) + ' tutor questions a day, free">' + (left ? left + (left === 1 ? ' mark' : ' marks') + ' left today' : 'More marks at midnight') + '</a>';
   }
   function histRow(x) {
     var r = x.result || {};
@@ -1448,7 +1448,7 @@
       if (!onTutor(mod) || e.message === 'signin') return;
       renderTutor();
       var box = $('db-q'); if (box && !box.value) box.value = texts.join('\n\n');
-      var er = $('db-terr'); if (er) { er.hidden = false; er.innerHTML = esc(e.message) + (hadAtt ? ' Add your attachments again before you resend.' : '') + (e.upgrade ? ' <a href="/pricing">See Pro</a>' : ''); }
+      var er = $('db-terr'); if (er) { er.hidden = false; er.innerHTML = esc(e.message) + (hadAtt ? ' Add your attachments again before you resend.' : ''); }
     });
   }
 
@@ -1481,17 +1481,17 @@
   }
   function renderAccount() {
     var el = $('db-account'), s = getSession() || {}, u = s.user || {}, p = S.profile || {}, pl = S.plan;
-    var plan = !pl ? 'Loading…' : pl.tier === 'pro' ? 'Pro until ' + new Date(pl.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : pl.tier === 'trial' ? 'Free trial until ' + new Date(pl.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) + (pl.assessPerDay ? '. Today: ' + Math.max(0, pl.assessLeft) + ' of ' + pl.assessPerDay + ' markings and ' + Math.max(0, pl.actionsLeft) + ' of ' + pl.actionsPerDay + ' tutor questions left' : '') : 'Free plan: 1 answer marked every week (resets on Monday). Go Pro for more marking and the tutor';
+    var plan = !pl ? 'Loading…' : pl.tier === 'pro' ? 'Boost until ' + new Date(pl.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + ': up to 30 answers marked a day' : 'Free. Left today: ' + Math.max(0, pl.assessLeft) + ' of ' + pl.assessPerDay + ' marked answers and ' + Math.max(0, pl.actionsLeft) + ' of ' + pl.actionsPerDay + ' tutor questions';
     el.innerHTML = '<header class="db-hello"><h1>Account</h1></header>' +
       '<section class="mk-card"><dl class="db-dl"><dt>Name</dt><dd>' + esc(u.name || '–') + '</dd><dt>Email</dt><dd>' + esc(u.email || '') + '</dd><dt>Plan</dt><dd>' + esc(plan) + '</dd></dl>' +
-      '<div class="mk-row start">' + (pl && pl.tier === 'pro' ? (CFG.stripe && CFG.stripe.portal ? '<a class="btn line small" href="' + esc(CFG.stripe.portal) + '" target="_blank" rel="noopener">Manage billing</a>' : '') : '<a class="btn primary small" href="/pricing">Go Pro</a>') + '<a class="btn line small" href="/reset.html">Change password</a><button type="button" class="btn line small" id="db-logout">Log out</button><button type="button" class="btn line small" id="db-tour">Replay the dashboard tour</button></div></section>' +
+      '<div class="mk-row start">' + (pl && pl.tier === 'pro' ? (CFG.stripe && CFG.stripe.portal ? '<a class="btn line small" href="' + esc(CFG.stripe.portal) + '" target="_blank" rel="noopener">Manage billing</a>' : '') : '') + '<a class="btn line small" href="/reset.html">Change password</a><button type="button" class="btn line small" id="db-logout">Log out</button><button type="button" class="btn line small" id="db-tour">Replay the dashboard tour</button></div></section>' +
       '<section class="mk-card" id="db-course"><div class="mk-row"><h2>Your course and modules</h2><button type="button" class="btn primary small" id="db-recourse">Change university or course</button></div>' +
       '<dl class="db-dl"><dt>University</dt><dd>' + esc(UN().name) + '</dd><dt>Course</dt><dd>' + esc(p.course || 'Not set') + '</dd><dt>Year</dt><dd>' + (p.year ? 'Year ' + p.year : '–') + '</dd></dl>' +
       '<p class="mk-fine">Picked the wrong university or course while trying Unizy out? Change it here: pick a different university, course or year, then choose your modules. Switching university swaps your modules for that university’s. Your marked answers and flashcards stay.</p>' +
       '<h3 class="db-h3">Modules (' + S.mods.length + ')</h3><ul class="db-mlist">' + (S.mods.length ? S.mods.map(function (m) { return '<li><span class="db-mcode">' + esc(m.code) + '</span><span>' + esc(m.title) + '</span><button type="button" class="db-rmbtn" data-rm="' + m.code + '" aria-label="Remove ' + esc(m.code) + '">Remove</button></li>'; }).join('') : '<li class="db-empty">No modules yet.</li>') + '</ul><div class="mk-row start"><a class="btn line small" href="/dashboard/practice">+ Add a module</a></div></section>' +
-      '<section class="mk-card" id="db-invite"><h2>Invite a coursemate</h2><p class="mk-fine">Send them your link. When they sign up, you both get 7 days of Pro free.</p><div class="mk-row start db-promoform"><input id="db-invlink" type="text" readonly value="Loading your link…" aria-label="Your invite link" style="text-transform:none;letter-spacing:0"><button type="button" class="btn primary small" id="db-invcopy">Copy link</button>' + (navigator.share ? '<button type="button" class="btn line small" id="db-invshare">Share</button>' : '') + '</div><p class="mk-fine" id="db-invmsg" role="status"></p></section>' +
-      '<section class="mk-card" id="db-share"><h2>Got an essay back with its mark? Get a free week of Pro</h2><p class="mk-fine">Share it and we’ll use it to calibrate the marking to how your department really marks, so Unizy’s predictions get closer to your real grades. Once we’ve checked it, you get a free week of Pro for each one. It’s only used to set the marking scale, never shown to anyone else, and your name isn’t attached.</p>' +
-        '<details class="db-sharebox"><summary class="btn line small">Share a marked answer, get a week of Pro</summary><form id="db-shareform" class="db-shareform" novalidate>' +
+      '<section class="mk-card" id="db-invite"><h2>Invite a coursemate</h2><p class="mk-fine">Send them your link. When they sign up, you both get 7 days of Boost: up to 30 answers marked a day.</p><div class="mk-row start db-promoform"><input id="db-invlink" type="text" readonly value="Loading your link…" aria-label="Your invite link" style="text-transform:none;letter-spacing:0"><button type="button" class="btn primary small" id="db-invcopy">Copy link</button>' + (navigator.share ? '<button type="button" class="btn line small" id="db-invshare">Share</button>' : '') + '</div><p class="mk-fine" id="db-invmsg" role="status"></p></section>' +
+      '<section class="mk-card" id="db-share"><h2>Got an essay back with its mark? Get a week of Boost</h2><p class="mk-fine">Share it and we’ll use it to calibrate the marking to how your department really marks, so Unizy’s predictions get closer to your real grades. Once we’ve checked it, you get a week of Boost (up to 30 answers marked a day) for each one. It’s only used to set the marking scale, never shown to anyone else, and your name isn’t attached.</p>' +
+        '<details class="db-sharebox"><summary class="btn line small">Share a marked answer, get a week of Boost</summary><form id="db-shareform" class="db-shareform" novalidate>' +
         '<div class="db-sharerow"><label>Module code<input name="code" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. ECON0002" maxlength="20" value="' + esc((S.mods[0] && S.mods[0].code) || '') + '"></label><label>Mark you got (out of 100)<input name="mark" type="number" min="0" max="100" inputmode="numeric" placeholder="e.g. 64"></label></div>' +
         '<label>The question<textarea name="question" rows="2" maxlength="2000" placeholder="Paste the essay or exam question"></textarea></label>' +
         '<label>Your answer<textarea name="answer" rows="8" maxlength="15000" placeholder="Paste the whole answer, as you handed it in"></textarea></label>' +
@@ -1499,7 +1499,7 @@
         '<label class="db-check"><input type="checkbox" name="consent"> <span>I wrote this answer and I’m happy for Unizy to use it, without my name, to calibrate its marking.</span></label>' +
         '<div class="mk-row start"><button type="submit" class="btn primary small">Share it</button></div><p class="mk-fine" id="db-sharemsg" role="status"></p></form></details></section>' +
       '<section class="mk-card" id="db-emails"><h2>Emails</h2><label class="db-check"><input type="checkbox" id="db-weekly" checked> <span><b>Weekly revision plan</b><br><span class="mk-fine">Every Monday: your weakest topics in each module and a 5-minute question to start on. One email a week.</span></span></label><p class="mk-fine" id="db-weeklymsg" role="status"></p></section>' +
-      '<section class="mk-card" id="db-promo"><h2>Got a society code?</h2><p class="mk-fine">Societies we partner with give their members free Pro. Enter the code they shared.</p><form class="mk-row start db-promoform" id="db-promoform"><input id="db-promoin" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. UCLEFS" aria-label="Society code" maxlength="24"><button type="submit" class="btn primary small">Apply code</button></form><p class="mk-fine" id="db-promomsg" role="status"></p></section>' +
+      '<section class="mk-card" id="db-promo"><h2>Got a society code?</h2><p class="mk-fine">Societies we partner with give their members Boost: up to 30 answers marked a day. Enter the code they shared.</p><form class="mk-row start db-promoform" id="db-promoform"><input id="db-promoin" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. UCLEFS" aria-label="Society code" maxlength="24"><button type="submit" class="btn primary small">Apply code</button></form><p class="mk-fine" id="db-promomsg" role="status"></p></section>' +
       (S.anatAdmin ? '<section class="mk-card" id="db-sugg"><h2>Student suggestions</h2><p class="mk-fine">Cards students shared, fixes to ready-made cards and modules they added. Only you see this.</p><div id="db-suggl"><p class="mk-hint">Loading…</p></div></section>' : '') +
       '<p class="db-more">Need help? Email <a href="mailto:' + esc(CFG.contactEmail || 'hello@unizy.uk') + '">' + esc(CFG.contactEmail || 'hello@unizy.uk') + '</a>. Notes and flashcards are in the <a href="/app">study tools</a>.</p>';
     $('db-promoform').onsubmit = function (e) { e.preventDefault(); redeemPromo($('db-promoin').value, $('db-promomsg')); };
@@ -1518,7 +1518,7 @@
     el.querySelectorAll('[data-rm]').forEach(function (b) { b.onclick = function () { var c = b.getAttribute('data-rm'); if (!confirm('Remove ' + c + ' from your dashboard? Your marked answers and flashcards for it are kept.')) return; b.disabled = true; removeMod(c).then(function () { S.today = null; renderAccount(); refreshStudy(true); }); }; });
     if (location.hash === '#course') { var cs = $('db-course'); if (cs) cs.scrollIntoView({ block: 'start' }); }
   }
-  // Society codes (rpc/redeem_code): free Pro until the code's date. A ?code= link (or /join/CODE) is remembered
+  // Society codes (rpc/redeem_code): Boost until the code's date. A ?code= link (or /join/CODE) is remembered
   // on the device and applied once the student is signed in.
   function redeemPromo(code, msgEl) {
     code = String(code || '').trim(); if (!code) return;
@@ -1553,7 +1553,7 @@
     };
     if ($('db-invshare')) $('db-invshare').onclick = function () {
       if (!link) return; track('invite_share');
-      navigator.share({ title: 'Unizy', text: 'I’ve been practising for exams on Unizy. It marks your answers like an examiner. Sign up with my link and we both get 7 days of Pro free:', url: link }).catch(function () {});
+      navigator.share({ title: 'Unizy', text: 'I’ve been practising for exams on Unizy. It’s free and it marks your answers against our uni’s grade bands. Sign up with my link and we both get up to 30 marks a day for a week:', url: link }).catch(function () {});
     };
     rest('email_prefs?select=weekly').then(function (r) { if (r && r[0] && $('db-weekly')) $('db-weekly').checked = !!r[0].weekly; }).catch(function () {});
     $('db-weekly').onchange = function () {
@@ -1583,8 +1583,8 @@
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'db-cw-h');
     el.innerHTML = '<div class="db-cw-in"><button type="button" class="db-cw-x" data-cw="close" aria-label="Close">×</button>' +
       '<p class="db-cw-k">' + esc(d.label || 'Society code') + '</p>' +
-      '<h2 id="db-cw-h">' + (d.already ? 'Your free Pro is on' : 'You’re in: free Pro is on') + '</h2>' +
-      '<p>Free Pro until <b>' + esc(d.until_text || '') + '</b>: unlimited marking, every practice question and the full packs.</p>' +
+      '<h2 id="db-cw-h">' + (d.already ? 'Your Boost is on' : 'You’re in: Boost is on') + '</h2>' +
+      '<p>Up to 30 answers marked a day until <b>' + esc(d.until_text || '') + '</b>, plus every practice question and the full packs.</p>' +
       (where ? '<p class="db-cw-where">' + esc(where) + '</p>' : '') +
       (mods.length ? '<p class="db-cw-lead">Your first-year modules are ready, each with a full practice pack:</p><ul class="db-cw-mods">' + mods.map(function (m) {
         return '<li><a href="/modules/' + encodeURIComponent(m.code) + '?q=start" data-cw="mod"><b>' + esc(m.code) + '</b><span>' + esc(m.title) + '</span></a><em>' + (m.full ? 'Full pack · ' : '') + (m.questions || 0) + ' questions</em></li>';

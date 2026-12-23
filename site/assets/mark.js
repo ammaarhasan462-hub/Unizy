@@ -132,11 +132,11 @@
     var head, perks;
     if (kind === 'limit') {
       head = 'Keep practising, free';
-      perks = ['You’ve used your free marked answer. Sign up and get 3 marked answers a day for 3 days', 'Then 1 free marked answer every week, and a plan for your weakest topics every Monday', 'Your answer stays in the box, ready to mark'];
+      perks = ['You’ve used your go without an account. Sign up free and get 3 answers marked every day', 'A plan for your weakest topics every Monday', 'Your answer stays in the box, ready to mark'];
     } else {
       var c = r && r.class, nx = NEXTCLS[c];
       head = c ? 'Save your ' + (c === 'Fail' ? 'mark' : c) + (nx ? ' and see how to reach ' + nx : '') : 'Save this mark';
-      perks = ['Keep this mark and the feedback in your own account', 'Rewrite your weakest paragraph and watch your mark move', 'A plan for your weakest topics every Monday, and 1 free marked answer every week'];
+      perks = ['Keep this mark and the feedback in your own account', 'Rewrite your weakest paragraph and watch your mark move', '3 more answers marked every day, free, and a plan for your weakest topics every Monday'];
     }
     return '<form class="mk-guestcta mk-save' + (kind === 'end' ? ' mk-save-end' : '') + '" data-guestsave="' + kind + '" novalidate><div><b class="mk-savehead">' + esc(head) + '</b>' +
       (kind === 'end' ? '<p>Free account, email only. No password, no card.</p>' : '<ul class="mk-perks">' + perks.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>') + '</div>' +
@@ -180,7 +180,7 @@
   // ---------- routing ----------
   function go(params, replace) {
     var u = new URL(location.href);
-    ['m', 'q', 'v', 't', 'exam', 'w'].forEach(function (k) { u.searchParams.delete(k); });
+    ['m', 'q', 'v', 't', 'exam', 'w', 'beat'].forEach(function (k) { u.searchParams.delete(k); });
     Object.keys(params || {}).forEach(function (k) { if (params[k] != null && params[k] !== '') u.searchParams.set(k, params[k]); });
     var path = params && params.m ? MBASE + params.m : BASE;
     u.searchParams.delete('m');
@@ -211,13 +211,55 @@
     });
     return qs[0] || null;
   }
+  // "Challenge a coursemate": a link to the same question that carries the mark to beat (?q=<id>&v=answer&beat=62-66).
+  // Only the mark is in the link: never the answer or a name. state.beat lasts until this page is closed.
+  function readBeat(r) {
+    var b = /^(\d{1,2}|100)-(\d{1,2}|100)$/.exec(new URLSearchParams(location.search).get('beat') || '');
+    if (!b || !r.q || r.q === 'own' || r.q === 'start') return;
+    var lo = Math.min(+b[1], +b[2]), hi = Math.max(+b[1], +b[2]);
+    if (state.beat && state.beat.q === r.q && state.beat.lo === lo && state.beat.hi === hi) return;
+    state.beat = { q: r.q, lo: lo, hi: hi }; track('beat_open');
+  }
+  function beatFor(id) { return id && state.beat && state.beat.q === id ? state.beat : null; }
+  // 1: this mark beats theirs, 0: level, -1: theirs is higher (middle of each range)
+  function beatScore(r, b) { var d = (r.mark_low + r.mark_high) - (b.lo + b.hi); return d > 0 ? 1 : d < 0 ? -1 : 0; }
+  function beatDone(r) { var b = beatFor(state.cur && state.cur.id); if (!b || r.mark_low == null) return; track('beat_done'); if (beatScore(r, b) > 0) track('beat_won'); }
+  function canChallenge() { var r = state.result; return !!(r && r.mark_low != null && state.cur && state.cur.id && !state.cur.own); }
+  function beatLink() { var r = state.result; return 'https://unizy.uk/modules/' + state.mod.code + '?q=' + encodeURIComponent(state.cur.id) + '&v=answer&beat=' + r.mark_low + '-' + r.mark_high; }
+  function challenge() {
+    if (!canChallenge()) return;
+    var r = state.result, link = beatLink(), text = 'I got ' + r.mark_low + '–' + r.mark_high + ' on this ' + state.mod.code + ' question. Can you beat it? Free, no sign-up:';
+    track('beat_share');
+    var copy = function () {
+      var done = function () { var els = document.querySelectorAll('[data-beatmsg]'); for (var i = 0; i < els.length; i++) els[i].textContent = 'Link copied. Paste it in your course group chat.'; };
+      var old = function () { var t = document.createElement('textarea'); t.value = text + ' ' + link; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); done(); } catch (e) {} t.remove(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + ' ' + link).then(done, old); else old();
+    };
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({ text: text, url: link }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); }); return; }
+    copy();
+  }
+  // On the question: the mark to beat. On the result: who won.
+  function beatBanner() {
+    var b = beatFor(state.cur && state.cur.id); if (!b) return '';
+    return '<div class="mk-beat"><b>Beat ' + b.lo + '–' + b.hi + '</b><p>A coursemate got <strong>' + b.lo + '–' + b.hi + '</strong> on this question. Write your answer and see who wins.' + (canGuest() ? ' It’s free and you don’t need an account.' : '') + '</p></div>';
+  }
+  function beatResult(r) {
+    var b = beatFor(state.cur && state.cur.id); if (!b || r.mark_low == null) return '';
+    var s = beatScore(r, b), me = r.mark_low + '–' + r.mark_high, them = b.lo + '–' + b.hi;
+    return '<div class="mk-beat ' + (s > 0 ? 'won' : s < 0 ? 'lost' : 'tie') + '"><b>' + (s > 0 ? 'You win' : s < 0 ? 'They’re still ahead' : 'It’s a draw') + '</b><p>You got <strong>' + me + '</strong>. They got <strong>' + them + '</strong>.' +
+      (s > 0 ? ' Send it back and see if they can catch you.' : s < 0 ? ' Fix the changes below and have another go.' : ' Send it to someone else to settle it.') + '</p></div>';
+  }
+  function beatBox() {
+    if (!canChallenge()) return '';
+    return '<div class="mk-beat send"><b>Think a coursemate could beat this?</b><p>Send them the same question with your mark to beat. They won’t see your answer or your name, and their first go is free without an account.</p><div class="mk-row start"><button type="button" class="btn primary" data-act="challenge">Challenge a coursemate</button><span class="mk-fine" data-beatmsg role="status"></span></div></div>';
+  }
   function routeParams() {
     var p = new URLSearchParams(location.search), m = MODRE.exec(location.pathname);
     return { m: m ? m[1].toUpperCase() : (p.get('m') || '').toUpperCase(), q: p.get('q') || '', v: p.get('v') || '', t: p.get('t'), exam: +p.get('exam') || 0, w: p.get('w') || '' };
   }
   function route() {
     var r = routeParams();
-    state.err = ''; state.guestErr = false;
+    state.err = ''; state.guestErr = false; readBeat(r);
     if (!r.m) { state.mod = null; render(); setTitle(); return; }
     var after = function () {
       if (r.q === 'start') {
@@ -684,6 +726,7 @@
         state.result = b; state.result.question = question; state.result.answer = answer; state.result.guest = true;
         state.itab = 'alloc'; state.exam = 0; timer.limit = 45;
         // guest_mark_done is counted by the marker itself (counting it here too doubled it)
+        beatDone(b);
         go({ m: state.mod.code, q: state.cur.id, v: 'result' });
       }).catch(function (e) {
         state.busy = false;
@@ -707,7 +750,7 @@
       state.result = b; state.result.question = question; state.result.answer = b.answer || answer;
       state.rewrite = null; state.itab = 'alloc'; state.exam = 0; timer.limit = 45; state.drillText = null; state.drillErr = '';
       if (state.cur.own && state.cur.paper) saveMyQ(question);
-      track('mark_done'); changed();
+      track('mark_done'); beatDone(b); changed();
       loadMine();
       go({ m: state.mod.code, q: state.cur.id || 'own', v: 'result' });
     }).catch(function (e) {
@@ -932,7 +975,7 @@
     html += '<input type="file" id="mk-sfile" accept=".pdf,.pptx,.docx,.txt,.md,application/pdf" multiple hidden>' +
       '<div class="mk-row start mk-sbtns"><button type="button" class="btn line small" data-act="sadd"' + (state.sbusy ? ' disabled' : '') + '>' + (state.sbusy ? esc(state.sbusy) : '+ Add slides (PDF, PowerPoint, Word)') + '</button>' +
       (sl && sl.length ? '<button type="button" class="btn primary small" data-act="sq"' + (state.sqbusy || state.sbusy ? ' disabled' : '') + '>' + (state.sqbusy ? 'Writing questions from your slides…' : 'Write exam questions from my slides') + '</button>' : '') + '</div>' +
-      (state.serr ? '<p class="mk-err">' + esc(state.serr) + (state.supgrade ? ' <a href="/pricing">See Pro</a>' : '') + '</p>' : '');
+      (state.serr ? '<p class="mk-err">' + esc(state.serr) + '</p>' : '');
     return html + '</section>';
   }
   function myqHtml() {
@@ -1186,7 +1229,7 @@
     }).catch(function (e) {
       state.pbusy = false;
       if (e.signin) { location.href = signinUrl(); return; }
-      state.perr = esc(e.message) + (e.upgrade ? ' <a href="/pricing">See Pro</a>' : ''); render();
+      state.perr = esc(e.message); render();
     });
   }
   function addUnitCards() {
@@ -1340,6 +1383,7 @@
     var rw = state.rewrite && state.rewrite.qkey === draftKey() ? state.rewrite : null;
     var smp = !d && !ex ? sampleFor(m, c) : null;
     var html = head() + '<div class="mk-ws"><section class="mk-card mk-answer' + (ex ? ' exam' : '') + '"><span class="mk-topic">' + (ex ? '<b class="mk-exbadge">Exam simulator</b> ' : '') + esc(m.code) + (topic ? ' · ' + esc(topic.title) : '') + (c.own ? '' : ' · ' + esc(tierName(c.tier))) + '</span>';
+    if (!ex) html += beatBanner();
     if (rw) html += '<div class="mk-rwbox"><b>Rewrite challenge</b><p>Last time: <span class="mk-cls ' + clsSlug(rw.cls) + '">' + esc(rw.cls) + '</span> ' + rw.mark_low + '–' + rw.mark_high + '.' + (rw.quote ? ' Rewrite the paragraph starting “' + esc(rw.quote) + '…”' : '') + (rw.task ? ' ' + esc(rw.task) : '') + ' Then mark it again to see your new mark.</p><button type="button" class="mk-clear" data-act="norewrite">Cancel the challenge</button></div>';
     if (c.own) {
       if (c.fromSlides) html += '<p class="mk-starter"><b>From your slides</b> ' + esc(c.label || 'Written from your own lecture slides.') + '</p>';
@@ -1359,7 +1403,7 @@
       '<label class="mk-lab" for="mk-answer">Your answer</label><div class="mk-abox">' + toolbarHtml() + '<textarea id="mk-answer" class="' + (state.mono ? 'mono' : '') + '" rows="18" placeholder="Write your answer as you would in the exam. Plan first if you like.' + (tray() ? ' Or add photos of a handwritten answer below.' : '') + '">' + esc(d ? d.t : smp || '') + '</textarea></div>' +
       (tray() ? tray().html() : '') +
       (c.own || tray() ? '<label class="mk-check"><input type="checkbox" id="mk-practice"> This is exam practice, not coursework I’m going to submit.</label>' : '') +
-      (state.guestErr ? saveCard('limit') : state.err ? '<p class="mk-err">' + esc(state.err) + (state.upgrade ? ' <a href="/pricing">See Pro</a>' : '') + '</p>' : '') +
+      (state.guestErr ? saveCard('limit') : state.err ? '<p class="mk-err">' + esc(state.err) + '</p>' : '') +
       '<div class="mk-row end mk-actions">' + (d ? '<button type="button" class="mk-clear" data-act="clear">× Clear my answer</button>' : '<span></span>') +
       (state.busy ? '<div class="mk-busy"><span class="spin"></span><span id="mk-busytxt">' + esc(busyText()) + '</span></div><div class="mk-busybar"><i id="mk-busybar" style="width:' + busyPct() + '%"></i></div>' : '<button type="button" class="btn primary big td-go" data-act="submit">' + (getSession() ? (rw ? 'Mark my rewrite' : ex ? 'Hand it in' : 'Mark my answer') : canGuest() && !c.own ? 'Mark my answer free' : 'Sign up free to get it marked') + '<span class="arr" aria-hidden="true">→</span></button>') + '</div>' +
       '<p class="mk-fine">' + (!getSession() && canGuest() && !c.own ? 'No account needed for your first marked answer. ' : '') + 'Your draft is saved on this device as you type. Marked answers are saved to your account, and only you can see them.</p></section>' + inspectorBefore() + '</div>';
@@ -1403,7 +1447,7 @@
       if (!blob) return;
       var name = 'unizy-' + m.code + '-' + String(r.class).replace(/[^0-9A-Za-z]/g, '') + '.png';
       var file = typeof File !== 'undefined' ? new File([blob], name, { type: 'image/png' }) : null;
-      var text = 'I got a ' + r.class + ' on ' + m.code + ' on Unizy. Try one free: https://unizy.uk/modules/' + m.code + '?q=start';
+      var text = 'I got a ' + r.class + ' on ' + m.code + ' on Unizy. Try the same question free: ' + (canChallenge() ? beatLink() : 'https://unizy.uk/modules/' + m.code + '?q=start');
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text: text }).catch(function () {}); return; }
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     }, 'image/png');
@@ -1429,7 +1473,7 @@
       var dv = state.drillText != null && state.drillFor === r.id ? state.drillText : nb.original;
       html += '<div class="mk-drill"><b>Fix just this paragraph</b><p>Rewrite it in your own words using the changes above (don’t copy the version on the right), then mark it again. The rest of your answer stays as it is' + (same ? '.' : ', and you’ll see whether it reaches ' + esc(tgt) + '.') + '</p>' +
         '<textarea id="mk-drill" rows="8" aria-label="Your rewritten paragraph">' + esc(dv) + '</textarea><span class="mk-wc" id="mk-dwc">' + words(dv) + ' words</span>' +
-        (state.drillErr ? '<p class="mk-err">' + esc(state.drillErr) + (state.upgrade ? ' <a href="/pricing">See Pro</a>' : '') + '</p>' : '') +
+        (state.drillErr ? '<p class="mk-err">' + esc(state.drillErr) + '</p>' : '') +
         '<div class="mk-row end">' + (state.busy ? '<div class="mk-busy"><span class="spin"></span><span id="mk-busytxt">' + esc(busyText()) + '</span></div>' : '<button type="button" class="btn primary" data-act="drill">Mark my new paragraph<span class="arr" aria-hidden="true">→</span></button>') + '</div></div>';
     }
     return html + '</section>';
@@ -1437,9 +1481,9 @@
   function viewResult() {
     var r = state.result, m = state.mod, ma = state.cur && state.cur.id ? modelAnswers[state.cur.id] : null, q = state.cur && state.cur.id ? (state.questions || []).filter(function (x) { return x.id === state.cur.id; })[0] : null;
     var lost = r.lost || [];
-    var html = head() + '<div class="mk-ws res"><div class="mk-wsmain"><section class="mk-card mk-result"><span class="mk-topic">' + esc(m.code) + ' · Your marked answer</span><h2 class="mk-question sm">' + esc(r.question || (state.cur && state.cur.question) || '') + '</h2>' +
+    var html = head() + '<div class="mk-ws res"><div class="mk-wsmain"><section class="mk-card mk-result"><span class="mk-topic">' + esc(m.code) + ' · Your marked answer</span><h2 class="mk-question sm">' + esc(r.question || (state.cur && state.cur.question) || '') + '</h2>' + beatResult(r) +
       '<div class="mk-gbar"><span class="mk-cls big ' + clsSlug(r.class) + '">' + esc(r.class) + '</span><div class="mk-gnum"><b>' + r.mark_low + '–' + r.mark_high + '</b><span>predicted mark · ' + esc(U().poss) + ' grade bands</span></div>' +
-        '<div class="mk-gbtns">' + (r.id ? '<button type="button" class="btn primary" data-act="rewrite">Rewrite it and remark</button>' : '') + '<button type="button" class="btn line" data-act="share">Share my grade</button></div></div>' +
+        '<div class="mk-gbtns">' + (r.id ? '<button type="button" class="btn primary" data-act="rewrite">Rewrite it and remark</button>' : '') + (canChallenge() ? '<button type="button" class="btn line" data-act="challenge">Challenge a coursemate</button>' : '') + '<button type="button" class="btn line" data-act="share">Share my grade</button></div></div><p class="mk-fine mk-beatmsg" data-beatmsg role="status"></p>' +
       '<p class="mk-headline">' + esc(r.headline) + '</p>' + techHtml(r) +
       (HOOKS && r.cards ? '<p class="mk-cardsnote">We made ' + r.cards + ' flashcard' + (r.cards === 1 ? '' : 's') + ' from what you missed. They’re in your <a href="/dashboard/cards?m=' + m.code + '">' + esc(m.code) + ' deck</a>.</p>' : '');
     // "Save this mark?": one email box. The sign-up page sends the code straight away (?send=1); once signed in,
@@ -1456,6 +1500,7 @@
     if (r.criteria && r.criteria.length) html += '<h3>How it was judged</h3><ul class="mk-crit">' + r.criteria.map(function (c) { return '<li><span class="mk-cls ' + clsSlug(c.band) + '">' + esc(c.band) + '</span><div><b>' + esc(c.name) + '</b><p>' + esc(c.comment || '') + '</p></div></li>'; }).join('') + '</ul>';
     html += '<p class="mk-src" id="mk-src">' + srcHtml() + '</p>';
     if (r.id && !(r.next_band && r.next_band.original)) html += '<div class="mk-challenge"><b>Rewrite challenge</b><p>' + (r.rewrite && r.rewrite.quote ? 'Rewrite your paragraph starting “' + esc(r.rewrite.quote) + '…”' + (r.rewrite.task ? ': ' + esc(r.rewrite.task) : '.') : 'Rewrite your weakest paragraph using the changes above.') + ' Then mark it again and see how far your mark moves.</p><button type="button" class="btn primary" data-act="rewrite">Start the rewrite</button></div>';
+    html += beatBox();
     if (r.guest) html += saveCard('end', r);
     html += '<div class="mk-row"><a class="btn line small" href="' + MBASE + m.code + (r.topic_pos != null ? '?t=' + r.topic_pos : '') + '" data-go="mod">Back to the Module Map</a></div></section>';
     if (r.id) html += '<section class="mk-card mk-realbox"><h3>Got a real mark for a similar answer?</h3><p>Tell us and we’ll use it to check the marker stays accurate for ' + esc(m.code) + '.</p><div class="mk-row start"><input id="mk-real" type="number" min="0" max="100" inputmode="numeric" placeholder="e.g. 64" aria-label="Your real mark"><button type="button" class="btn line small" data-real="' + r.id + '">Save</button></div><p id="mk-real-done" class="mk-fine"></p></section>';
@@ -1567,6 +1612,7 @@
     else if (act === 'step') { state.steps[state.cur.id] = (state.steps[state.cur.id] || 0) + 1; track('step_reveal'); render(); }
     else if (act === 'submit') submit();
     else if (act === 'share') shareCard();
+    else if (act === 'challenge') challenge();
     else if (act === 'clearsample') { if (state.cur && state.cur.id) state.noSample[state.cur.id] = true; track('start_sample_clear'); render(); var ta = document.getElementById('mk-answer'); if (ta) ta.focus(); }
     else if (act === 'clear') { if (confirm('Clear your answer? This can’t be undone.')) { saveDraft(draftKey(), ''); render(); } }
     else if (act === 'star' && HOOKS) { HOOKS.toggle(state.mod).then(render); }

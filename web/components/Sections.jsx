@@ -95,38 +95,34 @@ export function Reviews() {
 }
 
 export function Pricing() {
-  const free = ['Your first answer marked free, no account needed', 'Then 3 days free when you sign up, no card needed', '3 answers marked and 3 tutor questions a day', 'Then 1 answer marked free every week, for good'];
-  const pro = ['Up to 30 answers marked a day', 'Your tutor on your modules', 'Rewrite and resubmit as often as you like', 'Or £39 a year, or £12 for an exam-season pass'];
+  const free = ['3 answers marked every day, against your uni’s grade bands', '5 tutor questions a day on your own modules', 'Every practice question, with full packs for hundreds of modules', 'Flashcards, exam countdowns and mastery for every topic'];
+  const boost = ['Invite a coursemate: you both get 7 days', 'Use a code from a partner society', 'Share an essay you’ve had back with its mark: 7 days once we’ve checked it'];
   const Tick = () => <svg viewBox="0 0 24 24" className="mt-0.5 size-4 shrink-0 fill-none stroke-cyan stroke-[2.4]"><path d="M5 12l5 5 9-10" /></svg>;
   return (
     <section id="pricing" className="relative scroll-mt-24 py-14 lg:py-24">
       <div className="wrap">
-        <Reveal><Kicker>Free and Pro</Kicker></Reveal>
-        <Reveal delay={0.05}><h2 className="h2 mt-6">Start <span className="text-grad">free.</span></h2></Reveal>
-        <Reveal delay={0.08}><p className="mt-4 hidden max-w-[560px] text-[15.5px] leading-relaxed text-mute md:block">Make a free account to keep your marks, your modules and your progress. No card needed.</p></Reveal>
+        <Reveal><Kicker>What it costs</Kicker></Reveal>
+        <Reveal delay={0.05}><h2 className="h2 mt-6">Nothing. <span className="text-grad">It’s free.</span></h2></Reveal>
+        <Reveal delay={0.08}><p className="mt-4 max-w-[560px] text-[15.5px] leading-relaxed text-mute">No trial, no card, nothing to buy. A free account keeps your marks, your modules and your progress.</p></Reveal>
         <div className="mt-8 grid max-w-[900px] gap-5 md:mt-12 md:grid-cols-2">
           <Reveal>
-            <SpotCard className="glass h-full rounded-[30px] p-6 md:p-8">
-              <h3 className="font-display text-[22px] font-semibold">Free trial</h3>
-              <p className="mt-3 font-display text-6xl font-bold tracking-tight">£0</p>
-              <ul className="mt-5 space-y-3 text-[15px] text-ink/85 md:mt-7">{free.map((t, i) => <li key={t} className={'gap-3 ' + (i > 1 ? 'hidden md:flex' : 'flex')}><Tick />{t}</li>)}</ul>
-              <a href="/signup?ref=pricing" onClick={() => track('lp_price_free')} className="btn btn-glow mt-6 w-full py-3.5 md:mt-8">Create free account</a>
-            </SpotCard>
-          </Reveal>
-          <Reveal delay={0.08}>
             <div className="relative h-full overflow-hidden rounded-[30px] p-px">
               <div className="absolute inset-[-60%] animate-[spin_6s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0deg,var(--color-vio)_70deg,var(--color-cyan)_140deg,transparent_200deg)]" />
               <SpotCard className="relative h-full rounded-[29px] bg-white p-6 md:p-8">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display text-[22px] font-semibold">Pro</h3>
-                  <span className="rounded-full bg-linear-to-r from-vio to-blue px-3 py-1 text-white font-mono text-[11px] uppercase tracking-wider">Try 3 days free</span>
-                </div>
-                <p className="mt-3 font-display text-6xl font-bold tracking-tight">£3.99<span className="ml-1 text-[17px] font-medium text-mute">/ month</span></p>
-                <WinterOffer />
-                <ul className="mt-5 space-y-3 text-[15px] text-ink/85 md:mt-7">{pro.map((t, i) => <li key={t} className={'gap-3 ' + (i > 1 ? 'hidden md:flex' : 'flex')}><Tick />{t}</li>)}</ul>
-                <a href="/pricing" onClick={() => track('lp_price_pro')} className="btn btn-ghost mt-6 w-full py-3.5 md:mt-8">See Pro</a>
+                <h3 className="font-display text-[22px] font-semibold">Every student</h3>
+                <p className="mt-3 font-display text-6xl font-bold tracking-tight">£0</p>
+                <ul className="mt-5 space-y-3 text-[15px] text-ink/85 md:mt-7">{free.map((t) => <li key={t} className="flex gap-3"><Tick />{t}</li>)}</ul>
+                <a href="/signup?ref=pricing" onClick={() => track('lp_price_free')} className="btn btn-glow mt-6 w-full py-3.5 md:mt-8">Create free account</a>
               </SpotCard>
             </div>
+          </Reveal>
+          <Reveal delay={0.08}>
+            <SpotCard className="glass h-full rounded-[30px] p-6 md:p-8">
+              <h3 className="font-display text-[22px] font-semibold">Need more? Get Boost</h3>
+              <p className="mt-3 text-[15px] leading-relaxed text-mute">Up to 30 answers marked a day. You can’t buy it. You can get it three ways:</p>
+              <ul className="mt-5 space-y-3 text-[15px] text-ink/85 md:mt-7">{boost.map((t) => <li key={t} className="flex gap-3"><Tick />{t}</li>)}</ul>
+              <a href="/pricing" onClick={() => track('lp_price_pro')} className="btn btn-ghost mt-6 w-full py-3.5 md:mt-8">How it works</a>
+            </SpotCard>
           </Reveal>
         </div>
       </div>
@@ -134,17 +130,7 @@ export function Pricing() {
   );
 }
 
-// Winter offer (Dec 2026): first month of monthly Pro for 99p until 1 January 2027. Checked in the browser after load
-// (the page is a static export), so it disappears on its own once the offer ends. Keep in step with site/assets/pricing.js.
-const OFFER_END = Date.UTC(2027, 0, 1);
-function WinterOffer() {
-  const [on, setOn] = useState(false);
-  useEffect(() => { setOn(Date.now() < OFFER_END); }, []);
-  if (!on) return null;
-  return <p className="mt-2 text-[15px] font-semibold text-vio">Winter offer: your first month is 99p. Ends 1 January.</p>;
-}
-
-// Society codes: a society gives its members a code (e.g. UCLLAWSOC) for free Pro. Visitors can check it here before they
+// Society codes: a society gives its members a code (e.g. UCLLAWSOC) for Boost (up to 30 answers marked a day). Visitors can check it here before they
 // have an account; it's remembered on this device and the dashboard applies it (rpc redeem_code) once they're signed in.
 export function CodeBox() {
   const [val, setVal] = useState('');
@@ -193,7 +179,7 @@ export function CodeBox() {
             <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
               <div className="max-w-[380px]">
                 <h3 className="font-display text-[22px] font-semibold">Got a society code?</h3>
-                <p className="mt-2 hidden text-[15px] leading-relaxed text-mute md:block">Societies we partner with give their members free Pro. Enter the code they shared with you.</p>
+                <p className="mt-2 hidden text-[15px] leading-relaxed text-mute md:block">Societies we partner with give their members Boost: up to 30 answers marked a day. Enter the code they shared with you.</p>
               </div>
               <form className="flex w-full gap-2 md:max-w-[400px]" onSubmit={(e) => { e.preventDefault(); check(val); }}>
                 <input
@@ -210,13 +196,13 @@ export function CodeBox() {
                 <div className="mt-5 rounded-2xl bg-cyan/10 p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-[15px]"><span className="font-semibold">{info.label}</span> code works: free Pro until {info.until_text}.{authed ? '' : ' Create your free account to switch it on.'}</p>
+                      <p className="text-[15px]"><span className="font-semibold">{info.label}</span> code works: up to 30 answers marked a day until {info.until_text}.{authed ? '' : ' Create your free account to switch it on.'}</p>
                       {(info.uni_name || info.course) && (
                         <p className="mt-2 inline-block rounded-lg bg-white/80 px-3 py-1.5 text-[14.5px] font-semibold">{[info.uni_name, info.course].filter(Boolean).join(' · ')}</p>
                       )}
                     </div>
                     <div className="flex shrink-0 flex-wrap items-center gap-3">
-                      <a href={go} onClick={() => track('code_apply')} className="btn btn-glow px-5 py-2.5">{authed ? 'Add Pro to my account' : 'Create my account'}</a>
+                      <a href={go} onClick={() => track('code_apply')} className="btn btn-glow px-5 py-2.5">{authed ? 'Add Boost to my account' : 'Create my account'}</a>
                       {!authed && <a href="/login?next=/dashboard" onClick={() => track('code_apply')} className="text-[14px] text-mute underline hover:text-ink">I have an account</a>}
                     </div>
                   </div>
@@ -329,7 +315,7 @@ function LiteSwitch() {
 }
 
 export function Footer() {
-  const links = [['Find your module', '/mark'], ['Pricing', '/pricing'], ['Society code', '/#code'], ['Reviews', '/reviews'], ['FAQ', '/faq'], ['Trust & safety', '/trust'], ['Privacy', '/privacy.html'], ['Terms', '/terms.html'], ['Contact', 'mailto:hello@unizy.uk']];
+  const links = [['Find your module', '/mark'], ['It’s free', '/pricing'], ['Society code', '/#code'], ['Reviews', '/reviews'], ['FAQ', '/faq'], ['Trust & safety', '/trust'], ['Privacy', '/privacy.html'], ['Terms', '/terms.html'], ['Contact', 'mailto:hello@unizy.uk']];
   return (
     <footer className="border-t border-ink/[.07] py-12">
       <div className="wrap">

@@ -1,4 +1,4 @@
-/* Unizy reviews page: public list + one review per account that has started its free trial. */
+/* Unizy reviews page: public list + one review per account that has set up a course. */
 (function () {
   'use strict';
   var CFG = window.UNIZY_CONFIG, SKEY = 'unizy.session';
@@ -77,8 +77,8 @@
     var box = $('write'); box.innerHTML = '';
     box.appendChild(el('h2', { text: state.mine ? 'Your review' : 'Leave a review' }));
     if (!state.token) {
-      box.appendChild(el('p', { class: 'muted', text: 'Only students who have a Unizy account and have started their free 3-day trial can leave a review, one per account. No card needed.' }));
-      box.appendChild(el('div', { class: 'rv-actions' }, [el('a', { class: 'btn primary', href: '/signup?next=' + encodeURIComponent('/reviews'), text: 'Start free trial' }), el('a', { class: 'btn ghost', href: '/login?next=' + encodeURIComponent('/reviews'), text: 'Log in' })]));
+      box.appendChild(el('p', { class: 'muted', text: 'Only students with a Unizy account can leave a review, one per account. It’s free, no card needed.' }));
+      box.appendChild(el('div', { class: 'rv-actions' }, [el('a', { class: 'btn primary', href: '/signup?next=' + encodeURIComponent('/reviews'), text: 'Create free account' }), el('a', { class: 'btn ghost', href: '/login?next=' + encodeURIComponent('/reviews'), text: 'Log in' })]));
       return;
     }
     if (!state.confirmed) {
@@ -90,8 +90,8 @@
       return;
     }
     if (state.gate && !state.gate.eligible && !state.mine) {
-      box.appendChild(el('p', { class: 'muted', text: 'Reviews come only from students who have started their free trial. Open Unizy and set up your university and course first: it takes a minute and you don’t need to use the tutor.' }));
-      box.appendChild(el('div', { class: 'rv-actions' }, [el('a', { class: 'btn primary', href: '/app.html', text: 'Start my free trial' })]));
+      box.appendChild(el('p', { class: 'muted', text: 'Set up your university and course first: it takes a minute. Then you can leave a review.' }));
+      box.appendChild(el('div', { class: 'rv-actions' }, [el('a', { class: 'btn primary', href: '/dashboard', text: 'Set up my course' })]));
       box.appendChild(el('p', { class: 'muted small', text: 'Come back to this page afterwards to leave your review.' }));
       return;
     }

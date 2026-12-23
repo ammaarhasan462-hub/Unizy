@@ -144,8 +144,8 @@ export function drawDashboard(ctx, W, H, f) {
   ctx.fill();
   ctx.strokeStyle = 'rgba(184,134,47,.4)';
   ctx.stroke();
-  text(ctx, 'Free trial', 60, H - 100, `600 26px ${f.display}`, INK);
-  text(ctx, '6 days left', 60, H - 64, `400 22px ${f.sans}`, GOLD_D);
+  text(ctx, 'Free plan', 60, H - 100, `600 26px ${f.display}`, INK);
+  text(ctx, '3 marks a day', 60, H - 64, `400 22px ${f.sans}`, GOLD_D);
 
   // main
   const X = 470;

@@ -16,7 +16,7 @@ export function Em({ s }) {
 // Chapters by number. `r` is the receipt line. Per-university copy overrides fields by chapter number.
 export const CHAPTERS = [
   { n: '01', k: 'The problem', t: 'Past papers. *No answers.*', s: 'Moodle has years of past papers for most modules and a model answer for almost none of them. You find out what a 2:1 looks like when results come out.', r: ['Moodle', 'Past exam papers', '2019–2025', 'model answers: 0'] },
-  { n: '02', k: 'Coverage', t: 'Start with *the big ones*.', s: 'Full packs for 20 big first-year modules: every topic in depth, every exam question with an answer plan, checked twice. Any other module gets a starter set the first time someone opens it.', r: ['ECON0002', 'LAWS0001', 'STAT0002', '17 more'] },
+  { n: '02', k: 'Coverage', t: '558 modules, *question by question*.', s: 'Full packs for 558 UCL modules, with exam-style questions on every topic. Any other module gets a starter set the first time someone opens it.', r: ['ECON0002', 'LAWS0001', 'STAT0002', '555 more'] },
   { n: '03', k: 'The standard', t: '70 is a First. *This is what 70 reads like.*', s: 'Marked against UCL’s class bands and, where your department publishes them, its own criteria. Not word count. Not effort.', r: ['70+ First', '60–69 2:1', '50–59 2:2', '40–49 Third'] },
   { n: '04', k: 'Practice', t: 'Write it like it’s *the exam*.', s: 'Questions written in your module’s style. No notes, no second tab, nobody checking.', r: ['Question 3', '45 minutes', 'answer any two'] },
   { n: '05', k: 'Feedback', t: 'A mark, then *the reasons*.', s: 'A mark range, the sentence that cost you, and three changes that would move it up a class.', r: ['62–66', '2:1', 'asked to evaluate, chose to describe'] },
@@ -25,7 +25,7 @@ export const COPY = {
   ucl: {
     kicker: 'University College London',
     title: 'The mark scheme your department *never sent.*',
-    sub: 'Full packs for 20 big first-year modules. Search any UCL module and practise.',
+    sub: 'Full packs for 558 UCL modules. Search yours and practise, free.',
     sample: { code: 'ECON0013', title: 'Microeconomics', crit: 'UCL Economics criteria', mark: '64', range: '62–66', cls: '2:1', note: 'You describe the model well. The question asked you to evaluate it. That’s the 2:1.' },
     ch: {},
   },

@@ -107,7 +107,7 @@ export function uniCopy(id) {
       numsH: 'Five universities. <span class="uz-serif">Start with the big modules.</span>',
       nums: [[mods, 'modules to search at UCL, Imperial, Queen Mary, LSE and King’s'], [sum('departments'), 'departments, schools and units'], [sum('rubrics'), 'sets of marking criteria across 5 universities'], [5, 'London universities, one dashboard']],
       backH: 'Your<br>modules.', back: [['Modules to search', n(mods)], ['Universities', '5'], ['Criteria sets', n(sum('rubrics'))]],
-      mods: ALL_MODS, mq: ['Marked against your uni’s grade bands', 'First answer marked free, no sign-up', 'Free 3-day trial', 'UCL · Imperial · Queen Mary · LSE · King’s', 'Full practice packs for the biggest modules'],
+      mods: ALL_MODS, mq: ['Marked against your uni’s grade bands', 'First answer marked free, no sign-up', 'Free for every student', 'UCL · Imperial · Queen Mary · LSE · King’s', 'Full practice packs for the biggest modules'],
       pat: ['#F1DDA9', '#17302A'],
     };
   }
@@ -121,7 +121,7 @@ export function uniCopy(id) {
     numsH: 'Built for ' + U.short + '. <span class="uz-serif">Module by module.</span>',
     nums: [[s.modules, U.short + ' ' + U.modWord + ', ' + U.src], [s.departments, U.short + ' ' + U.depts], s.rubrics ? [s.rubrics, 'sets of marking criteria (' + U.short + '-wide' + (dep ? ' + ' + dep + ' ' + (dep === 1 ? U.unit.replace(/s$/, '') : U.unit) : '') + ')'] : [3, 'levels of practice question for every topic'], [3, 'concrete changes on every marked answer']],
     backH: 'Your ' + U.short + '<br>modules.', back: [['Modules to search', n(s.modules)], [U.unit[0].toUpperCase() + U.unit.slice(1), n(s.departments)], s.rubrics ? ['Criteria sets', n(s.rubrics)] : ['Practice levels', '3']],
-    mods: U.mods, mq: ['Marked against ' + U.bands, 'First answer marked free, no sign-up', 'Free 3-day trial', 'Search any ' + U.short + ' module', U.tutor],
+    mods: U.mods, mq: ['Marked against ' + U.bands, 'First answer marked free, no sign-up', 'Free for every student', 'Search any ' + U.short + ' module', U.tutor],
     pat: U.pat,
   };
 }

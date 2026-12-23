@@ -20,12 +20,12 @@ CONFIG = cfg.group(1)
 
 
 def head(title, desc, path, extra_css=""):
-    return f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title}</title><meta name="description" content="{desc}"><meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:type" content="website"><link rel="canonical" href="https://{DOMAIN}{path}"><meta property="og:url" content="https://{DOMAIN}{path}"><meta property="og:image" content="https://{DOMAIN}/assets/og.png?v=4"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#17302A"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,500..700&family=DM+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="/assets/home.css?v=16"><link rel="stylesheet" href="/assets/site.css?v=2"><link rel="stylesheet" href="/assets/mark.css?v=24">{extra_css}</head><body class="sx">
+    return f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{title}</title><meta name="description" content="{desc}"><meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:type" content="website"><link rel="canonical" href="https://{DOMAIN}{path}"><meta property="og:url" content="https://{DOMAIN}{path}"><meta property="og:image" content="https://{DOMAIN}/assets/og.png?v=4"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#17302A"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,500..700&family=DM+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="/assets/home.css?v=16"><link rel="stylesheet" href="/assets/site.css?v=2"><link rel="stylesheet" href="/assets/mark.css?v=25">{extra_css}</head><body class="sx">
 <a class="skip" href="#main">Skip to content</a>"""
 
 
 def header(current):
-    links = [("/", "Home"), ("/mark", "Find your module"), ("/#how", "How it works"), ("/pricing", "Pricing"), ("/faq", "FAQ")]
+    links = [("/", "Home"), ("/mark", "Find your module"), ("/#how", "How it works"), ("/pricing", "It’s free"), ("/faq", "FAQ")]
     nav = "".join(f'<a href="{h}"{" aria-current=\"page\"" if h == current else ""}>{t}</a>' for h, t in links)
     return f"""<header class="sx-top"><div class="sx-bar">
 <a class="sx-brand" href="/" aria-label="{BRAND} home"><span class="sx-mark">{MARK}</span><span class="sx-word">{BRAND}</span></a>
@@ -37,7 +37,7 @@ def header(current):
 def footer():
     return f"""<footer class="sx-foot"><div class="sx-foot-in">
 <div class="sx-foot-brand"><a class="sx-brand" href="/"><span class="sx-mark">{MARK}</span><span class="sx-word">{BRAND}</span></a><p>{TAGLINE} Exam practice and marking for students at UCL, Imperial, Queen Mary, LSE and King’s.</p></div>
-<nav class="sx-foot-col" aria-label="Product"><span>Product</span><a href="/mark">Find your module</a><a href="/#how">How it works</a><a href="/pricing">Pricing</a><a href="/dashboard">Dashboard</a></nav>
+<nav class="sx-foot-col" aria-label="Product"><span>Product</span><a href="/mark">Find your module</a><a href="/#how">How it works</a><a href="/pricing">It’s free</a><a href="/dashboard">Dashboard</a></nav>
 <nav class="sx-foot-col" aria-label="About"><span>About</span><a href="/trust">Trust &amp; safety</a><a href="/reviews">Reviews</a><a href="/faq">FAQ</a></nav>
 <nav class="sx-foot-col" aria-label="Legal"><span>Legal</span><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="mailto:hello@{DOMAIN}">Contact</a></nav>
 </div>
@@ -50,10 +50,10 @@ def scripts(*names):
 
 
 MARK_PAGE = head(f"Find your module · practice questions and marking · {BRAND}",
-                 "Search modules at UCL, Imperial, Queen Mary, LSE and King’s. Full packs for 20 big UCL first-year modules. Practise an exam-style question, get it marked against your university's grade bands, and see what a First looks like.",
+                 "Search modules at UCL, Imperial, Queen Mary, LSE and King’s. Full practice packs for hundreds of modules. Practise an exam-style question, get it marked against your university's grade bands, and see what a First looks like.",
                  "/mark") + header("/mark") + """
 <main id="main" class="mk-wrap"><div id="mk"><noscript>Turn on JavaScript to search modules and get answers marked.</noscript></div></main>
-""" + footer() + scripts("study.js?v=4", "mark.js?v=29") + "</body></html>\n"
+""" + footer() + scripts("study.js?v=4", "mark.js?v=30") + "</body></html>\n"
 
 HOME = f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{BRAND} · {TAGLINE}</title><meta name="description" content="At A-level you had mark schemes. At UCL you don't. Write an answer to an exam question in your module and get it marked against your department's own grading criteria, with the changes that would move you up a class."><meta property="og:title" content="{BRAND} · {TAGLINE}"><meta property="og:description" content="Exam practice and marking for every UCL module."><meta property="og:type" content="website"><link rel="canonical" href="https://{DOMAIN}/"><meta property="og:url" content="https://{DOMAIN}/"><meta property="og:image" content="https://{DOMAIN}/assets/og.png?v=4"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#06060b"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"><link rel="stylesheet" href="/assets/landing.css?v=2"></head>
 <body class="lp">
@@ -188,7 +188,7 @@ HOME = f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta n
 </main>
 
 <footer class="foot"><div class="wrap">
-<div class="foot-in"><a class="brand" href="/"><span class="brand-mark">{MARK}</span>{BRAND}</a><nav aria-label="Footer"><a href="/mark">Find your module</a><a href="/pricing">Pricing</a><a href="/reviews">Reviews</a><a href="/faq">FAQ</a><a href="/trust">Trust &amp; safety</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="mailto:hello@{DOMAIN}">Contact</a></nav></div>
+<div class="foot-in"><a class="brand" href="/"><span class="brand-mark">{MARK}</span>{BRAND}</a><nav aria-label="Footer"><a href="/mark">Find your module</a><a href="/pricing">It’s free</a><a href="/reviews">Reviews</a><a href="/faq">FAQ</a><a href="/trust">Trust &amp; safety</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="mailto:hello@{DOMAIN}">Contact</a></nav></div>
 <p class="fine">{BRAND} is an independent revision tool for university students. It is not affiliated with or endorsed by UCL, Imperial College London, Queen Mary University of London, LSE or any other university. Marks are practice estimates, not official marks. Practice questions are written for revision and are not taken from any university’s exam papers. The dashboard shown above is an illustration. © 2026 {BRAND}</p>
 </div></footer>
 <script>window.UNIZY_CONFIG={CONFIG};</script><script src="/assets/landing.js?v=1"></script>
@@ -200,7 +200,7 @@ HOME = f"""<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta n
 # (search + plan), and the topic highlight filter moved under My modules. Styles: site/assets/dash.css.
 DASH_HEAD_EXTRA = ('<link rel="stylesheet" href="/assets/play.css?v=3">'
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400..700;1,400..600&display=swap">'
-    '<link rel="stylesheet" href="/assets/dash.css?v=10">'
+    '<link rel="stylesheet" href="/assets/dash.css?v=11">'
     '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/assets/icons/icon-180.png">'
     '<meta name="apple-mobile-web-app-title" content="Unizy"><meta name="mobile-web-app-capable" content="yes">')
 DASH_NAV = [
@@ -250,7 +250,7 @@ DASH_PAGE = head(f"Dashboard · {BRAND}", "Your Unizy dashboard.", "/dashboard",
 <section class="db-tab" data-tab="account" id="db-account" hidden></section>
 </main>
 </div></div>
-""" + f'<script>window.UNIZY_CONFIG={CONFIG};window.SITE_BRAND={json.dumps({"name": BRAND})};</script><script src="/assets/welcome.js"></script><script src="/assets/attach.js?v=3"></script><script src="/assets/study.js?v=4"></script><script src="/assets/tour.js?v=3"></script><script src="/assets/dashboard.js?v=34"></script><script src="/assets/mark.js?v=29"></script><script src="/assets/play.js?v=10"></script></body></html>\n'
+""" + f'<script>window.UNIZY_CONFIG={CONFIG};window.SITE_BRAND={json.dumps({"name": BRAND})};</script><script src="/assets/welcome.js"></script><script src="/assets/attach.js?v=3"></script><script src="/assets/study.js?v=4"></script><script src="/assets/tour.js?v=4"></script><script src="/assets/dashboard.js?v=35"></script><script src="/assets/mark.js?v=30"></script><script src="/assets/play.js?v=10"></script></body></html>\n'
 
 if __name__ == "__main__":
     import sys
