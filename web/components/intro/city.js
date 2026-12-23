@@ -2252,7 +2252,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // (Queen Mary's old fill spent half as much again as the others, 46k: its mapped trees and Mile End Park lie round the
   // campus; at 1.4 times the budget its frames still draw fewer triangles than they did)
   const maxLobes = mobile ? 8000 : 29600, maxCost = (mobile ? 12000 : 29000) * (site === 'qmul' ? 1.4 : 1);
-  const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 3 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
+  // (a lobe near the campus is drawn at the 80-triangle level from the camera's usual places, twice the 40 of the next
+  // ring: 4, not 3, so a budget that the boroughs' street trees spend mostly near the campus draws no more triangles)
+  const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 4 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
   let lobesN = 0, costN = 0;
   const T = data.t || [], TS = data.ts || '';
   const MIX = {
@@ -2326,7 +2328,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         (allT.get(cx * 100003 + cz) || []).forEach((i) => { if (pip(T[i] / 10, T[i + 1] / 10, ring)) own.push(i); });
       if (own.length >= 3 && own.length * 1200 >= ar) {
         surveyed++;
-        own.forEach((i) => { if (drawn.has(i)) return; drawn.add(i); const x = T[i] / 10, z = T[i + 1] / 10; cand.push([Math.hypot(x, z) * (0.7 + 0.6 * r()), x, z, null, false, i]); });
+        // (in a big park the real trees stand in groves and avenues whose crowns run together: three lobes, as the fill's)
+        const bigP = (x1 - x0) * (z1 - z0) > 120000;
+        own.forEach((i) => { if (drawn.has(i)) return; drawn.add(i); const x = T[i] / 10, z = T[i + 1] / 10; cand.push([Math.hypot(x, z) * (0.7 + 0.6 * r()), x, z, null, bigP, i]); });
         continue;
       }
     }
