@@ -462,7 +462,9 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   } else {
     // run a generator in slices, leaving the frames in between to the clouds. A slice is at least `budget` ms and
     // otherwise three times what a frame costs the main thread, so the build keeps about three quarters of the time
-    // even where frames are slow (a phone, or software rendering)
+    // even where frames are slow (a phone, or software rendering). Where the frames are slow on the GPU rather than
+    // the main thread (gpuMs over 30 ms: the main thread waits on the GPU between frames, and a slice sized by
+    // frameMs alone got a tenth of the time under software rendering), a slice is at least half a drawn frame
     const mc = new MessageChannel();
     const queue = [];
     mc.port1.onmessage = () => { const f = queue.shift(); if (f) f(); };
@@ -475,18 +477,19 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     const slices = (gen, budget) => new Promise((res, rej) => {
       const step = () => {
         if (disposed) { res(null); return; }
-        const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3));
+        const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3, gpuMs > 30 ? gpuMs * 0.5 : 0));
         state.timing.slices++;
         try {
           for (;;) {
             const t1 = performance.now();
             const r = gen.next();
             busy[phase] = (busy[phase] || 0) + performance.now() - t1;
-            if (r.done) { res(r.value); return; }
+            if (r.done) { sliceMs += performance.now() - t; res(r.value); return; }
             if (typeof r.value === 'string') phase = r.value;
             if (performance.now() - t > lim) break;
           }
         } catch (e) { rej(e); return; }
+        sliceMs += performance.now() - t;
         later(step);
       };
       step();
@@ -575,11 +578,11 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
 
   // what a frame costs the main thread (smoothed): the streamed build's slices scale with it
   // drawMs: what a drawn frame really costs (from its start to the next frame the browser can give us, so a busy GPU
-  // counts too)
-  let frameMs = 8, drawMs = 16, lastDrawn = -1e9, drawnAt = 0, measure = false;
+  // counts too); gpuMs: the same without the build's slices run in between (sliceMs), what the frame alone costs
+  let frameMs = 8, drawMs = 16, gpuMs = 16, lastDrawn = -1e9, drawnAt = 0, measure = false, sliceMs = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    if (measure) { drawMs += (performance.now() - drawnAt - drawMs) * 0.3; measure = false; }
+    if (measure) { const d = performance.now() - drawnAt; drawMs += (d - drawMs) * 0.3; gpuMs += (d - sliceMs - gpuMs) * 0.3; measure = false; }
     // while the world is still being built and frames are slow (a weak GPU, software rendering), draw the clouds at
     // half rate, and only a few times a second while scrolling waits for the city: the build gets the time instead
     if (!worldReady) {
@@ -753,7 +756,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     composer.render(dt);
     if (onFrame) onFrame(p, state.target, time);
     frameMs += (performance.now() - f0 - frameMs) * 0.2;
-    drawnAt = f0; measure = true;
+    drawnAt = f0; measure = true; sliceMs = 0;
   }
   raf = requestAnimationFrame(frame);
 
