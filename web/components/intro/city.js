@@ -2292,10 +2292,26 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const near5 = new Map(), cell5 = (x, z) => Math.floor(x / 5) * 100003 + Math.floor(z / 5);
   const drawn = new Set();
   const formOf = (f, hm) => (f === 0 || f === 6 ? (hm >= 17 ? pick(MIX.tall) : pick(MIX.street.map((w, j) => (f === 6 && j === 4 ? 0 : w)))) : f);
-  // (the boroughs' inventories, added in the bake, give the streets and most parks their real trees: this pass may
-  // spend at most three quarters of the budget, so the parks further out still get their share below)
+  // (the boroughs' inventories, added in the bake, give the streets and most parks their real trees. This pass takes
+  // the street trees only, and at most 60% of the budget: the trees in the parks and squares are planted with the
+  // parks below, nearest first, so the parks by the campus (Mile End Park) are not left bare by the streets' rows)
+  const inPark = new Set();
+  {
+    const pipT = (x, z, ring) => { let ins = false; for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) { const [xi, zi] = ring[a], [xj, zj] = ring[b]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) ins = !ins; } return ins; };
+    const g = new Map();
+    for (const [, i] of mi) { const k = Math.floor(T[i] / 200) * 100003 + Math.floor(T[i + 1] / 200); const c = g.get(k); if (c) c.push(i); else g.set(k, [i]); }
+    for (const a of areas) {
+      if (a.kind !== 1 && a.kind !== 3) continue;
+      const ring = a.rings[0];
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      ring.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
+      for (let cx = Math.floor(x0 / 20); cx <= Math.floor(x1 / 20); cx++) for (let cz = Math.floor(z0 / 20); cz <= Math.floor(z1 / 20); cz++)
+        (g.get(cx * 100003 + cz) || []).forEach((i) => { if (!inPark.has(i) && pipT(T[i] / 10, T[i + 1] / 10, ring)) inPark.add(i); });
+    }
+  }
   for (const [, i] of mi) {
-    if (trees.length >= maxTrees * 0.6 || costN >= maxCost * 0.75) break;
+    if (trees.length >= maxTrees * 0.6 || costN >= maxCost * 0.6) break;
+    if (inPark.has(i)) continue;
     const x = T[i] / 10, z = T[i + 1] / 10, hm = T[i + 2] / 10;
     const f = formOf(+(TS[i / 3] || 0), hm);
     const t = mkTree(x, z, f, hm);
@@ -2336,13 +2352,10 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       ar = Math.abs(ar) / 2;
       for (let cx = Math.floor(x0 / 20); cx <= Math.floor(x1 / 20); cx++) for (let cz = Math.floor(z0 / 20); cz <= Math.floor(z1 / 20); cz++)
         (allT.get(cx * 100003 + cz) || []).forEach((i) => { if (pip(T[i] / 10, T[i + 1] / 10, ring)) own.push(i); });
-      if (own.length >= 3 && own.length * 1200 >= ar) {
-        surveyed++;
-        // (in a big park the real trees stand in groves and avenues whose crowns run together: three lobes, as the fill's)
-        const bigP = (x1 - x0) * (z1 - z0) > 120000;
-        own.forEach((i) => { if (drawn.has(i)) return; drawn.add(i); const x = T[i] / 10, z = T[i + 1] / 10; cand.push([Math.hypot(x, z) * (0.7 + 0.6 * r()), x, z, null, bigP, i]); });
-        continue;
-      }
+      // (in a big park the real trees stand in groves and avenues whose crowns run together: three lobes, as the fill's)
+      const bigP = (x1 - x0) * (z1 - z0) > 120000;
+      own.forEach((i) => { if (drawn.has(i)) return; drawn.add(i); const x = T[i] / 10, z = T[i + 1] / 10; near5.set(cell5(x, z), true); cand.push([Math.hypot(x, z) * (0.7 + 0.6 * r()), x, z, null, bigP, i]); });
+      if (own.length >= 3 && own.length * 1200 >= ar) { surveyed++; continue; }
     }
     const big = (x1 - x0) * (z1 - z0) > 120000, wood = a.kind === 3;
     const step = big ? 14 : 9;
