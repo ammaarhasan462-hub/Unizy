@@ -2385,8 +2385,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   };
   // canopies (see the meshes below): their levels' triangles, for the budget by the camera's own frames
   const lobe = treeLevels(5), blobGeo = treeGeometry(5, 0);
-  const qn = (n, d) => { try { const v = new URLSearchParams(window.location.search).get(n); return v ? +v : d; } catch (e) { return d; } };
-  const NEAR_AT = qn('treenear', 300), BLOB_AT = qn('treeblob', 1300);
+  // (one blob a tree from 1300 m, where a crown is about 8 pixels across; it was 1800: the triangles that saves buy the
+  // inventories' trees)
+  const NEAR_AT = 300, BLOB_AT = 1300;
   const triOf = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const views = (camViews || []).map((v) => ({ x: v.pos[0], y: v.pos[1], z: v.pos[2], fru: new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().fromArray(v.m)) }));
   const mapped = real.filter(([, i]) => i / 3 < TN).map(([, i]) => i);
@@ -2398,16 +2399,17 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   } else {
     // The budget by the camera's own frames. A tree costs, in each of the views along the intro's path (camViews,
     // engine.js) whose frustum takes in its 200 m cell, its lobes' triangles at the level its 400 m tile is drawn at
-    // there (as inst draws them: near, from 300 m the 20-triangle lobe, from 850 m half the lobes, from 1800 m one blob,
-    // and its trunk within 700 m), counted apart by view and level; and its vertices. The old selection, run dry on its
-    // own random stream over the map's own trees, sets what each view and level may draw, so no frame draws more than
-    // it did; the real trees, the map's and the inventories', go first, nearest the campus, but leave the fill FILL_KEEP
-    // of what it drew in each, so the parks keep their woods where the streets' trees crowd the near views
-    const qp = (n, d) => { try { const v = new URLSearchParams(window.location.search).get(n); return v != null && v !== '' ? +v : d; } catch (e) { return d; } };
-    const FILL_KEEP = qp('treekeep', 0.75);
+    // there (as inst draws them: near, from 300 m the 20-triangle lobe, from 850 m half the lobes, from BLOB_AT one blob,
+    // and its trunk within 700 m), counted apart by view and level (the old levels' distances: 300, 850, 1800 m); and its
+    // vertices. The old selection, run dry on its own random stream over the map's own trees and costed at the old
+    // levels (the blob from 1800 m), sets what each view and level may draw, so no frame draws more than it did; the real
+    // trees, the map's and the inventories', go first, nearest the campus, but leave the fill FILL_KEEP of what it drew
+    // in each, so the parks keep their woods where the streets' trees crowd the views. A tree no view takes in is left
+    // out. (Tried 2026-12-24: each view's triangles as one budget, not by level: the near trees then crowded out the far
+    // ones, 3821 trees at UCL desktop against 5279 by level and 6367 before)
+    const FILL_KEEP = 0.75;
+    // (the trees turned away: by the level that was full, then for vertices, then seen by no view)
     const rej = [0, 0, 0, 0, 0, 0];
-    // (each view's levels budgeted apart, or each view's triangles as one)
-    const BANDS = qp('treebands', 1) > 0, ci = (j) => (BANDS ? j : j >> 2);
     const lt = [triOf(mobile ? lobe.mid : lobe.near), triOf(lobe.far), triOf(lobe.far) * 0.5], bt = triOf(blobGeo);
     const lobeV = lobe.near.attributes.position.count, treeV = blobGeo.attributes.position.count + 6;
     const sph = new THREE.Sphere(new THREE.Vector3(), CELL * 0.75 + 18);
@@ -2438,8 +2440,10 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     {
       const base = Object.assign([], { lobes: 0, cost: 0 }), fillOf = new Set(), tk = oldTake(base);
       plant(rng(site.length * 977 + 31), mapped, (t, fill) => { const ok = tk(t); if (ok && fill) fillOf.add(t); return ok; }, () => base.length >= maxTrees * 0.6);
-      base.forEach((t) => { const c = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[ci(c[i])] += c[i + 1]; if (fill) F[ci(c[i])] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
+      yield;
+      base.forEach((t) => { const c = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[c[i]] += c[i + 1]; if (fill) F[c[i]] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
     }
+    yield;
     let nInv = 0, nFill = 0;
     plant(r, real.map(([, i]) => i), (t, fill) => {
       if (trees.length >= maxTrees * 2) return null;
@@ -2448,8 +2452,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       const c = costOf(t);
       // (a tree none of the views takes in would spend vertices on nothing)
       if (!c.length) { rej[5]++; return false; }
-      for (let i = 0; i < c.length; i += 2) { const j = ci(c[i]); if (U[j] + c[i + 1] > B[j] - keepF * F[j] + 1e-6) { rej[c[i] % 4]++; return false; } }
-      for (let i = 0; i < c.length; i += 2) U[ci(c[i])] += c[i + 1];
+      for (let i = 0; i < c.length; i += 2) { const j = c[i]; if (U[j] + c[i + 1] > B[j] - keepF * F[j] + 1e-6) { rej[j % 4]++; return false; } }
+      for (let i = 0; i < c.length; i += 2) U[c[i]] += c[i + 1];
       UV += vv; trees.push(t); lobesN += t[5];
       if (fill) nFill++; else if (t.inv) nInv++;
       return true;
@@ -2515,7 +2519,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   }
   // canopies: 80-triangle lobes near the camera (40 on mobile), 20-triangle ones from 300 m (a lobe about 20 pixels
   // across there, and many overlapping in a crown under the foliage's mottling), all on the same vertices; half of them,
-  // larger, from 850 m (about 6 pixels); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
+  // larger, from 850 m (about 6 pixels); and one blob a tree from BLOB_AT, 1300 m (where a tree is about 8 pixels across).
   // Distances are from each 400 m tile's centre
   inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, NEAR_AT, null,
     [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: blobGeo, at: BLOB_AT, list: blob }]);
