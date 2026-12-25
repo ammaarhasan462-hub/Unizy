@@ -2415,7 +2415,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     const sph = new THREE.Sphere(new THREE.Vector3(), CELL * 0.75 + 18);
     // (each 200 m cell's views: [component, level as the old selection drew it, level now, trunk drawn] a view that takes
     // it in, worked out once)
-    const cellViews = new Map();
+    const cellViews = new Map(), cs = new Float64Array(views.length * 2);
     const costOf = (t, old) => {
       const x = t[0], z = t[1], cx = Math.floor((x + H) / CELL), cz = Math.floor((z + H) / CELL), ck = cx * 1000 + cz;
       let cv = cellViews.get(ck);
@@ -2431,29 +2431,29 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         }
         cellViews.set(ck, cv);
       }
-      const out = [], o = old ? 1 : 2;
-      for (let i = 0; i < cv.length; i += 4) out.push(cv[i], (cv[i + o] < 3 ? t[5] * lt[cv[i + o]] : bt) + cv[i + 3]);
-      return out;
+      // (into the one scratch array, its length returned: no garbage a tree)
+      const o = old ? 1 : 2;
+      let n = 0;
+      for (let i = 0; i < cv.length; i += 4) { cs[n++] = cv[i]; cs[n++] = (cv[i + o] < 3 ? t[5] * lt[cv[i + o]] : bt) + cv[i + 3]; }
+      return n;
     };
     const NC = views.length * 4, B = new Float64Array(NC), F = new Float64Array(NC), U = new Float64Array(NC);
     let BV = 0, FV = 0, UV = 0;
     {
       const base = Object.assign([], { lobes: 0, cost: 0 }), fillOf = new Set(), tk = oldTake(base);
       plant(rng(site.length * 977 + 31), mapped, (t, fill) => { const ok = tk(t); if (ok && fill) fillOf.add(t); return ok; }, () => base.length >= maxTrees * 0.6);
-      yield;
-      base.forEach((t) => { const c = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[c[i]] += c[i + 1]; if (fill) F[c[i]] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
+      base.forEach((t) => { const n = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < n; i += 2) { B[cs[i]] += cs[i + 1]; if (fill) F[cs[i]] += cs[i + 1]; } BV += vv; if (fill) FV += vv; });
     }
-    yield;
     let nInv = 0, nFill = 0;
     plant(r, real.map(([, i]) => i), (t, fill) => {
       if (trees.length >= maxTrees * 2) return null;
       const keepF = fill ? 0 : FILL_KEEP, vv = t[5] * lobeV + treeV;
       if (UV + vv > BV - keepF * FV) { rej[4]++; return false; }
-      const c = costOf(t);
+      const n = costOf(t);
       // (a tree none of the views takes in would spend vertices on nothing)
-      if (!c.length) { rej[5]++; return false; }
-      for (let i = 0; i < c.length; i += 2) { const j = c[i]; if (U[j] + c[i + 1] > B[j] - keepF * F[j] + 1e-6) { rej[j % 4]++; return false; } }
-      for (let i = 0; i < c.length; i += 2) U[c[i]] += c[i + 1];
+      if (!n) { rej[5]++; return false; }
+      for (let i = 0; i < n; i += 2) { const j = cs[i]; if (U[j] + cs[i + 1] > B[j] - keepF * F[j] + 1e-6) { rej[j % 4]++; return false; } }
+      for (let i = 0; i < n; i += 2) U[cs[i]] += cs[i + 1];
       UV += vv; trees.push(t); lobesN += t[5];
       if (fill) nFill++; else if (t.inv) nInv++;
       return true;
