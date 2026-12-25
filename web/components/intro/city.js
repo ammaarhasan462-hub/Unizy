@@ -2385,7 +2385,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   };
   // canopies (see the meshes below): their levels' triangles, for the budget by the camera's own frames
   const lobe = treeLevels(5), blobGeo = treeGeometry(5, 0);
-  const NEAR_AT = (() => { try { const v = new URLSearchParams(window.location.search).get('treenear'); return v ? +v : 300; } catch (e) { return 300; } })();
+  const qn = (n, d) => { try { const v = new URLSearchParams(window.location.search).get(n); return v ? +v : d; } catch (e) { return d; } };
+  const NEAR_AT = qn('treenear', 300), BLOB_AT = qn('treeblob', 1300);
   const triOf = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const views = (camViews || []).map((v) => ({ x: v.pos[0], y: v.pos[1], z: v.pos[2], fru: new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().fromArray(v.m)) }));
   const mapped = real.filter(([, i]) => i / 3 < TN).map(([, i]) => i);
@@ -2406,13 +2407,14 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     const FILL_KEEP = qp('treekeep', 0.75);
     const rej = [0, 0, 0, 0, 0, 0];
     // (each view's levels budgeted apart, or each view's triangles as one)
-    const BANDS = qp('treebands', 0) > 0, ci = (j) => (BANDS ? j : j >> 2);
+    const BANDS = qp('treebands', 1) > 0, ci = (j) => (BANDS ? j : j >> 2);
     const lt = [triOf(mobile ? lobe.mid : lobe.near), triOf(lobe.far), triOf(lobe.far) * 0.5], bt = triOf(blobGeo);
     const lobeV = lobe.near.attributes.position.count, treeV = blobGeo.attributes.position.count + 6;
     const sph = new THREE.Sphere(new THREE.Vector3(), CELL * 0.75 + 18);
-    // (each 200 m cell's views: [component, level, trunk drawn] a view that takes it in, worked out once)
+    // (each 200 m cell's views: [component, level as the old selection drew it, level now, trunk drawn] a view that takes
+    // it in, worked out once)
     const cellViews = new Map();
-    const costOf = (t) => {
+    const costOf = (t, old) => {
       const x = t[0], z = t[1], cx = Math.floor((x + H) / CELL), cz = Math.floor((z + H) / CELL), ck = cx * 1000 + cz;
       let cv = cellViews.get(ck);
       if (!cv) {
@@ -2422,13 +2424,13 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         for (let v = 0; v < views.length; v++) {
           const w = views[v];
           if (!w.fru.intersectsSphere(sph)) continue;
-          const d = Math.hypot(w.x - tx, w.y, w.z - tz), b = d < NEAR_AT ? 0 : d < 850 ? 1 : d < 1800 ? 2 : 3;
-          cv.push(v * 4 + b, b, d < 700 ? 6 : 0);
+          const d = Math.hypot(w.x - tx, w.y, w.z - tz), b = d < 300 ? 0 : d < 850 ? 1 : d < 1800 ? 2 : 3, bn = d < NEAR_AT ? 0 : d < 850 ? 1 : d < BLOB_AT ? 2 : 3;
+          cv.push(v * 4 + b, b, bn, d < 700 ? 6 : 0);
         }
         cellViews.set(ck, cv);
       }
-      const out = [];
-      for (let i = 0; i < cv.length; i += 3) out.push(cv[i], (cv[i + 1] < 3 ? t[5] * lt[cv[i + 1]] : bt) + cv[i + 2]);
+      const out = [], o = old ? 1 : 2;
+      for (let i = 0; i < cv.length; i += 4) out.push(cv[i], (cv[i + o] < 3 ? t[5] * lt[cv[i + o]] : bt) + cv[i + 3]);
       return out;
     };
     const NC = views.length * 4, B = new Float64Array(NC), F = new Float64Array(NC), U = new Float64Array(NC);
@@ -2436,7 +2438,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     {
       const base = Object.assign([], { lobes: 0, cost: 0 }), fillOf = new Set(), tk = oldTake(base);
       plant(rng(site.length * 977 + 31), mapped, (t, fill) => { const ok = tk(t); if (ok && fill) fillOf.add(t); return ok; }, () => base.length >= maxTrees * 0.6);
-      base.forEach((t) => { const c = costOf(t), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[ci(c[i])] += c[i + 1]; if (fill) F[ci(c[i])] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
+      base.forEach((t) => { const c = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[ci(c[i])] += c[i + 1]; if (fill) F[ci(c[i])] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
     }
     let nInv = 0, nFill = 0;
     plant(r, real.map(([, i]) => i), (t, fill) => {
@@ -2516,7 +2518,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // larger, from 850 m (about 6 pixels); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
   // Distances are from each 400 m tile's centre
   inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, NEAR_AT, null,
-    [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: blobGeo, at: 1800, list: blob }]);
+    [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: blobGeo, at: BLOB_AT, list: blob }]);
   // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
 
