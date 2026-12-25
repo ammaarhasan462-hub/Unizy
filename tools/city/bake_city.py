@@ -1105,11 +1105,11 @@ def tree_form(t):
 
 INV_MATCH = 6.0  # m: a mapped tree takes the species of the nearest inventory tree within this
 INV_SAME = 4.0  # m: an inventory tree this near a mapped tree is that tree (not added again)
-# add the inventory's trees the map does not have: off for now. Tried 2026-12-22: 4000-11000 more trees a site, mostly
-# along the streets round the campus, where the camera passes close; city.js's budget (weighed by distance from the
-# campus) then spent itself on them, and to keep the triangles level it had to buy a third to a half fewer trees, so
-# Kensington Gardens and Mile End Park read barer from the intro's frames. See "Trees, part 4" in REFINE.md
-INV_ADD = False
+# add the inventory's trees the map does not have, after the map's own (the data's tn counts those): 4000-11000 more
+# trees a site, mostly along the streets round the campus. city.js weighs every tree by what it costs in the camera's
+# own frames along the intro's path (camViews in engine.js), so the street trees cost what they draw (tried 2026-12-22
+# with the budget weighed by distance from the campus: it spent itself on them; see "Trees, part 4" in REFINE.md)
+INV_ADD = True
 
 
 def inventory_trees(raw_site, fr, trees, tree_kind, bring, areas, kept_out, acode):
@@ -1803,6 +1803,7 @@ def bake(site):
             pass
 
     # ------------------------------------------------------------------ the boroughs' tree inventories (borough_trees.py)
+    n_map_trees = len(tree_kind)
     inv_stats = inventory_trees(RAW_OF(site), fr, trees, tree_kind, bring, areas, kept_out, ACODE)
     if inv_stats:
         info['tree_inventory'] = inv_stats
@@ -1914,7 +1915,7 @@ def bake(site):
     data = {
         'v': 1, 'site': site, 'attribution': '© OpenStreetMap contributors', 'licence': 'ODbL',
         'frame': {'lat0': fr.lat0, 'lon0': fr.lon0, 'rot': fr.rot, 'dx': fr.dx, 'dz': fr.dz},
-        'landmarks': landmarks, 'b': out_b, 'e': ''.join(str(e) for e in eras), 'ef': ef, 'r': roads, 'a': areas, 'rl': rails, 't': trees, 'ts': ''.join(tree_kind), 'sf': sf, 'sky': sky, 'river': river,
+        'landmarks': landmarks, 'b': out_b, 'e': ''.join(str(e) for e in eras), 'ef': ef, 'r': roads, 'a': areas, 'rl': rails, 't': trees, 'ts': ''.join(tree_kind), 'tn': n_map_trees, 'sf': sf, 'sky': sky, 'river': river,
         'rv': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in water], 'bg': bridges, 'dk': docks,
         'od': [[flat(o)] + [flat(hh) for hh in hs] for o, hs in odocks], 'pr': piers, 'fs': shore, 'lk': locks, 'cn': canals,
         'bs': [v for p in stops for v in p], 'tl': [v for p in sigs for v in p],

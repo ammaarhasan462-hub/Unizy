@@ -41,14 +41,14 @@ function riverSamples(lines) {
 
 // buildCityWorld builds it all at once; buildCityWorldGen yields between slices (see buildCityGen)
 export function buildCityWorld(renderer, opts) { return runGen(buildCityWorldGen(renderer, opts)); }
-export function* buildCityWorldGen(renderer, { mobile, city, site, keepRects = [], paint = null, skip = null, landmarks = {} }) {
+export function* buildCityWorldGen(renderer, { mobile, city, site, keepRects = [], paint = null, skip = null, landmarks = {}, views = null }) {
   const r = rng(site === 'qmul' ? 314 : 271);
   const group = new THREE.Group();
   const keep = (x, z) => !keepRects.some((q) => inRect(x, z, q, 4));
   const skipB = skip || ((x, z) => keepRects.some((q) => inRect(x, z, q, 0)));
   let real = null;
   if (city) {
-    try { real = yield* buildCityGen(city, { mobile, H, site, keep, skip: skipB, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
+    try { real = yield* buildCityGen(city, { mobile, H, site, keep, skip: skipB, paint, views }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
   yield 'world:landmarks';
   const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion();

@@ -1048,7 +1048,7 @@ function railMaterial() {
 // buildCity runs it all at once; buildCityGen yields between steps (every 150 buildings, each tile's meshes, each
 // layer of the map), so the intro can build the city a slice at a time while the clouds are on screen
 export function buildCity(city, opts) { return runGen(buildCityGen(city, opts)); }
-export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip = () => false, shade = null, paint = null }) {
+export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip = () => false, shade = null, paint = null, views: camViews = null }) {
   // (a string yielded names the phase that starts there: the engine's slices time each phase's work, state.timing.busy)
   yield 'city:setup';
   const { data, tex } = city;
@@ -1877,13 +1877,35 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const mapTex = canvasTex(S, S, () => {});
   {
     const ctx = mapTex.image.getContext('2d');
+    // The speckles: tens of thousands of small rects, each drawn from the random stream as before, but bucketed by its
+    // colour (quantised a few levels finer than shows at their opacity) and filled as one path a colour: a few hundred
+    // fills where each rect was a colour string to parse and a fill of its own. (Rects of one colour overlapping in a
+    // path are filled once, not twice: rare at these sizes and densities)
+    const spk = new Map();
+    const q6 = (v) => Math.round(v / 6) * 6;
+    const dot = (st, x, y, w, h) => { let a = spk.get(st); if (!a) spk.set(st, (a = [])); a.push(x, y, w, h); };
+    const flush = () => { spk.forEach((a, st) => { ctx.fillStyle = st; ctx.beginPath(); for (let i = 0; i < a.length; i += 4) ctx.rect(a[i], a[i + 1], a[i + 2], a[i + 3]); ctx.fill(); }); spk.clear(); };
+    // the outlines that are filled with one style (contact shadows, basement areas) as one path, each turned the same
+    // way round so the nonzero rule fills where they overlap
+    const polysOne = (fs) => {
+      ctx.beginPath();
+      fs.forEach((f) => {
+        let a2 = 0;
+        for (let i = 0, j = f.length - 1; i < f.length; j = i++) a2 += (f[j][0] - f[i][0]) * (f[j][1] + f[i][1]);
+        const n = f.length;
+        for (let i = 0; i < n; i++) { const [x, z] = f[a2 < 0 ? n - 1 - i : i]; const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }
+        ctx.closePath();
+      });
+      ctx.fill();
+    };
     // blocks between the streets: London's mix of yards, back gardens and paving
     ctx.fillStyle = '#7d7868';
     ctx.fillRect(0, 0, S, S);
     for (let i = 0; i < (mobile ? 6000 : 22000); i++) {
-      ctx.fillStyle = r() < 0.55 ? `rgba(${70 + r() * 30},${88 + r() * 30},${50 + r() * 20},.35)` : `rgba(${120 + r() * 40},${115 + r() * 35},${100 + r() * 30},.3)`;
-      ctx.fillRect(r() * S, r() * S, (2 + r() * 8) * k, (2 + r() * 8) * k);
+      const st = r() < 0.55 ? `rgba(${q6(70 + r() * 30)},${q6(88 + r() * 30)},${q6(50 + r() * 20)},.35)` : `rgba(${q6(120 + r() * 40)},${q6(115 + r() * 35)},${q6(100 + r() * 30)},.3)`;
+      dot(st, r() * S, r() * S, (2 + r() * 8) * k, (2 + r() * 8) * k);
     }
+    flush();
     yield;
     // areas: green spaces with mown stripes and grain, water, car parks, plazas
     [1, 2, 3, 5, 4, 6, 0].forEach((kind) => areas.filter((a) => a.kind === kind).forEach((a) => {
@@ -1895,7 +1917,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
         a.rings[0].forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
         const n = Math.min(4000, ((x1 - x0) * (z1 - z0)) / 30);
-        for (let i = 0; i < n; i++) { ctx.fillStyle = `rgba(${45 + r() * 50},${75 + r() * 55},${25 + r() * 25},.3)`; const [px, pz] = toPx(x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)); ctx.fillRect(px, pz, (3 + r() * 6) * k, (3 + r() * 6) * k); }
+        for (let i = 0; i < n; i++) { const st = `rgba(${q6(45 + r() * 50)},${q6(75 + r() * 55)},${q6(25 + r() * 25)},.3)`; const [px, pz] = toPx(x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)); dot(st, px, pz, (3 + r() * 6) * k, (3 + r() * 6) * k); }
+        flush();
         if (kind === 2) { ctx.strokeStyle = 'rgba(240,240,235,.55)'; ctx.lineWidth = Math.max(1, 0.12 * k); poly(ctx, a.rings); ctx.stroke(); }
         ctx.restore();
       }
@@ -1903,10 +1926,17 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     yield;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // pavements under the carriageways, then footpaths, then the roads by class (minor first)
-    roads.filter((rd) => rd.cls <= 3).forEach((rd) => { ctx.strokeStyle = '#aaa395'; ctx.lineWidth = (rd.w + (rd.cls <= 2 ? 6 : 2)) * k; line(ctx, rd.pts); ctx.stroke(); });
-    roads.filter((rd) => rd.cls === 5).forEach((rd) => { ctx.strokeStyle = '#b9b2a2'; ctx.lineWidth = Math.max(1, rd.w * k); line(ctx, rd.pts); ctx.stroke(); });
-    roads.filter((rd) => rd.cls === 4).forEach((rd) => { ctx.strokeStyle = '#b5ae9e'; ctx.lineWidth = rd.w * k; line(ctx, rd.pts); ctx.stroke(); });
-    [3, 2, 1, 0].forEach((cls) => roads.filter((rd) => rd.cls === cls).forEach((rd) => { ctx.strokeStyle = cls === 3 ? '#57585a' : '#47494c'; ctx.lineWidth = rd.w * k; line(ctx, rd.pts); ctx.stroke(); }));
+    // (each opaque layer stroked as one path a width: the same pixels as a stroke a road, in a few strokes)
+    const strokeBy = (rds, style, width) => {
+      const by = new Map();
+      rds.forEach((rd) => { const w = width(rd); if (!by.has(w)) by.set(w, []); by.get(w).push(rd); });
+      ctx.strokeStyle = style;
+      by.forEach((rs, w) => { ctx.lineWidth = w; ctx.beginPath(); rs.forEach((rd) => rd.pts.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); })); ctx.stroke(); });
+    };
+    strokeBy(roads.filter((rd) => rd.cls <= 3), '#aaa395', (rd) => (rd.w + (rd.cls <= 2 ? 6 : 2)) * k);
+    strokeBy(roads.filter((rd) => rd.cls === 5), '#b9b2a2', (rd) => Math.max(1, rd.w * k));
+    strokeBy(roads.filter((rd) => rd.cls === 4), '#b5ae9e', (rd) => rd.w * k);
+    [3, 2, 1, 0].forEach((cls) => strokeBy(roads.filter((rd) => rd.cls === cls), cls === 3 ? '#57585a' : '#47494c', (rd) => rd.w * k));
     // lane markings: dashed centre lines, solid edge lines on the main roads
     ctx.strokeStyle = 'rgba(232,229,218,.8)';
     roads.filter((rd) => rd.cls <= 1).forEach((rd) => {
@@ -1934,17 +1964,17 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     (data.rl || []).forEach((f) => { const pts = dec(f); ctx.strokeStyle = '#5b5248'; ctx.lineWidth = 5 * k; line(ctx, pts); ctx.stroke(); ctx.strokeStyle = 'rgba(160,160,165,.6)'; ctx.lineWidth = Math.max(1, 0.4 * k); line(ctx, pts); ctx.stroke(); });
     // contact shadow under every building
     ctx.fillStyle = 'rgba(30,28,25,.5)';
-    footprints.forEach((f) => { poly(ctx, [f]); ctx.fill(); });
+    polysOne(footprints);
     yield;
     // the basement areas behind the railings
     ctx.fillStyle = 'rgba(22,21,19,.8)';
-    areaPaint.forEach((q) => { poly(ctx, [q]); ctx.fill(); });
+    polysOne(areaPaint);
     if (paint) paint(ctx, toPx, k);
     for (let i = 0; i < (mobile ? 20000 : 60000); i++) {
-      const v = 90 + r() * 70;
-      ctx.fillStyle = `rgba(${v},${v * 0.97},${v * 0.9},.06)`;
-      ctx.fillRect(r() * S, r() * S, 2, 2);
+      const v = Math.round((90 + r() * 70) / 3) * 3;
+      dot(`rgba(${v},${Math.round(v * 0.97)},${Math.round(v * 0.9)},.06)`, r() * S, r() * S, 2, 2);
     }
+    flush();
   }
   mapTex.needsUpdate = true;
   mapTex.anisotropy = 16;
@@ -2248,46 +2278,22 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // five, with a margin (desktop 30-47k, mobile 13-18k; render_intro.py prints it). The trees go nearest the campus first, loosely, so a park thins out rather
   // than stopping at a line
   const trees = [];
+  const T = data.t || [], TS = data.ts || '';
+  // the map's own trees are the first tn of t (bake_city.py); the rest are the boroughs' inventories' trees the map lacks
+  const TN = data.tn != null ? data.tn : T.length / 3;
   const maxTrees = mobile ? 1800 : 6600;
   // (Queen Mary's old fill spent half as much again as the others, 46k: its mapped trees and Mile End Park lie round the
   // campus; at 1.4 times the budget its frames still draw fewer triangles than they did)
   const maxLobes = mobile ? 8000 : 29600, maxCost = (mobile ? 12000 : 29000) * (site === 'qmul' ? 1.4 : 1);
   const lobeCost = (x, z) => { const d = Math.hypot(x, z); return d < 400 ? 3 : d < 700 ? 2 : d < 1100 ? 1 : 0.5; };
   let lobesN = 0, costN = 0;
-  const T = data.t || [], TS = data.ts || '';
   const MIX = {
     street: [34, 25, 29, 12, 0], tall: [65, 35, 0, 0, 0], square: [70, 24, 0, 6, 0], lawn: [42, 36, 10, 12, 0],
     avenue: [48, 52, 0, 0, 0], belt: [44, 48, 0, 8, 0], grove: [28, 44, 6, 12, 10], wood: [0, 58, 6, 21, 15],
   };
-  const pick = (w) => { let u = r() * 100; for (let i = 0; i < w.length; i++) { u -= w[i]; if (u < 0) return i + 1; } return 2; };
   // a tree: [x, z, height, crown radius, form, lobes]; heights where the map has none
   const LOBES = [0, 5, 4, 3, 3, 3];
-  const mkTree = (x, z, f, hm) => {
-    const H0 = [0, 16, 12, 6, 10, 9][f], HR = [0, 10, 9, 4, 7, 8][f], CR = [0, 0.36, 0.34, 0.42, 0.2, 0.23][f];
-    const h = hm ? Math.max(5, hm) : H0 + r() * HR;
-    return [x, z, h, h * CR * (0.85 + r() * 0.3), f, LOBES[f] + (r() < 0.5 ? 1 : 0)];
-  };
-  const take = (t) => {
-    const c = t[5] * lobeCost(t[0], t[1]);
-    if (trees.length >= maxTrees || lobesN + t[5] > maxLobes || costN + c > maxCost) return false;
-    trees.push(t); lobesN += t[5]; costN += c; return true;
-  };
-  // trees inside a grove or a wood: their crowns run together, so three lobes read the same
-  const thinner = (t) => { t[5] = 3; return t; };
-  // mapped trees, nearest the campus first
-  const mi = [];
-  for (let i = 0; i + 2 < T.length; i += 3) { const x = T[i] / 10, z = T[i + 1] / 10, d = Math.hypot(x, z); if (d <= R && keep(x, z)) mi.push([d, i]); }
-  mi.sort((p, q) => p[0] - q[0]);
-  const near5 = new Map(), cell5 = (x, z) => Math.floor(x / 5) * 100003 + Math.floor(z / 5);
-  for (const [, i] of mi) {
-    if (trees.length >= maxTrees * 0.6) break;
-    const x = T[i] / 10, z = T[i + 1] / 10, hm = T[i + 2] / 10;
-    let f = +(TS[i / 3] || 0);
-    if (f === 0 || f === 6) f = hm >= 17 ? pick(MIX.tall) : pick(MIX.street.map((w, j) => (f === 6 && j === 4 ? 0 : w)));
-    if (take(mkTree(x, z, f, hm))) near5.set(cell5(x, z), true);
-    else if (trees.length >= maxTrees) break;
-  }
-  const mappedNear = (x, z) => { for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (near5.has(cell5(x + dx * 5, z + dz * 5))) return true; return false; };
+  const cell5 = (x, z) => Math.floor(x / 5) * 100003 + Math.floor(z / 5);
   const pip = (x, z, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) ins = !ins; } return ins; };
   const edgeD = (x, z, ring) => { let d = Infinity; for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; const dx = x1 - x0, dz = z1 - z0; const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - x0 - dx * t, z - z0 - dz * t)); } return d; };
   const segD = (x, z, x0, z0, x1, z1) => { const dx = x1 - x0, dz = z1 - z0; const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - x0 - dx * t, z - z0 - dz * t); };
@@ -2296,54 +2302,150 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
     return (hs2(i, j) * (1 - su) + hs2(i + 1, j) * su) * (1 - sv) + (hs2(i, j + 1) * (1 - su) + hs2(i + 1, j + 1) * su) * sv; };
   const paths = roads.filter((rd) => rd.cls >= 4);
-  // every park, square and wood offers candidate trees; all are drawn from the random stream in a fixed order, then the
-  // nearest are planted until the budget runs out (the old fill went smallest park first, and ran out before any park
-  // over about 1.5 ha: Kensington Gardens and the Bloomsbury squares had no trees but their mapped ones)
-  const cand = [];
-  let np = 0;
-  for (const a of areas) {
-    if (a.kind !== 1 && a.kind !== 3) continue;
-    if (++np % 60 === 0) yield;
-    const ring = a.rings[0];
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    ring.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
-    if (Math.hypot(Math.max(0, Math.abs((x0 + x1) / 2) - (x1 - x0) / 2), Math.max(0, Math.abs((z0 + z1) / 2) - (z1 - z0) / 2)) > R) continue;
-    const big = (x1 - x0) * (z1 - z0) > 120000, wood = a.kind === 3;
-    const step = big ? 14 : 9;
-    // the park's own paths: kept clear, and in the big parks the long straight walks are avenues
-    const own = big ? paths.filter((rd) => rd.pts.some(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1)) : [];
-    const onPath = (px, pz) => own.some((rd) => { for (let i = 0; i + 1 < rd.pts.length; i++) if (segD(px, pz, rd.pts[i][0], rd.pts[i][1], rd.pts[i + 1][0], rd.pts[i + 1][1]) < rd.w / 2 + 2) return true; return false; });
-    for (let x = x0 + 3; x < x1; x += step) for (let z = z0 + 3; z < z1; z += step) {
-      const px = x + (r() - 0.5) * step * 0.8, pz = z + (r() - 0.5) * step * 0.8, u = r();
-      const d = Math.hypot(px, pz);
-      if (d > R || !pip(px, pz, ring) || !keep(px, pz)) continue;
-      const e = edgeD(px, pz, ring);
-      let pr, mix;
-      let dense = false;
-      if (wood) { pr = 0.8; mix = MIX.wood; dense = true; }
-      else if (big) {
-        const g = vn(px / 60, pz / 60) * 0.65 + vn(px / 23 + 7.3, pz / 23 - 2.1) * 0.35;
-        if (e < 10) { pr = 0.62; mix = MIX.belt; } else if (g > 0.6) { pr = 0.46; mix = MIX.grove; dense = true; } else if (g > 0.5) { pr = 0.15; mix = MIX.grove; } else { pr = 0.045; mix = MIX.lawn; }
-      } else if (e < 10) { pr = 0.8; mix = MIX.square; } else { pr = 0.3; mix = MIX.lawn; }
-      if (u >= pr || mappedNear(px, pz) || (big && onPath(px, pz))) continue;
-      cand.push([d * (0.7 + 0.6 * r()), px, pz, mix, dense]);
+  // the real trees within reach, nearest the campus first: the map's own (i < TN) and the inventories'
+  const real = [];
+  for (let i = 0; i + 2 < T.length; i += 3) { const x = T[i] / 10, z = T[i + 1] / 10, d = Math.hypot(x, z); if (d <= R && keep(x, z)) real.push([d, i]); }
+  real.sort((p, q) => p[0] - q[0]);
+  // plant: the real trees (indices into T), then the parks' and squares' fill, every choice drawn from the random stream
+  // rr. take(tree, fill) is true when the budget takes it, false when not, null when it is full; stop() before each
+  // real tree ends their run (the old cap on them)
+  function* plant(rr, idx, take, stop) {
+    const pick = (w) => { let u = rr() * 100; for (let i = 0; i < w.length; i++) { u -= w[i]; if (u < 0) return i + 1; } return 2; };
+    const mkTree = (x, z, f, hm) => {
+      const H0 = [0, 16, 12, 6, 10, 9][f], HR = [0, 10, 9, 4, 7, 8][f], CR = [0, 0.36, 0.34, 0.42, 0.2, 0.23][f];
+      const h = hm ? Math.max(5, hm) : H0 + rr() * HR;
+      return [x, z, h, h * CR * (0.85 + rr() * 0.3), f, LOBES[f] + (rr() < 0.5 ? 1 : 0)];
+    };
+    // trees inside a grove or a wood: their crowns run together, so three lobes read the same
+    const thinner = (t) => { t[5] = 3; return t; };
+    const near5 = new Map();
+    for (const i of idx) {
+      if (stop()) break;
+      const x = T[i] / 10, z = T[i + 1] / 10, hm = T[i + 2] / 10;
+      let f = +(TS[i / 3] || 0);
+      if (f === 0 || f === 6) f = hm >= 17 ? pick(MIX.tall) : pick(MIX.street.map((w, j) => (f === 6 && j === 4 ? 0 : w)));
+      const t = mkTree(x, z, f, hm);
+      if (i / 3 >= TN) t.inv = true;
+      const ok = take(t, false);
+      if (ok) near5.set(cell5(x, z), true);
+      else if (ok === null) break;
     }
-    // avenues: both sides of a big park's straight walks over 60 m, a tree every 13 m, 3.5 m off the path's edge
-    own.forEach((rd) => {
-      for (let i = 0; i + 1 < rd.pts.length; i++) {
-        const [ax, az] = rd.pts[i], [bx, bz] = rd.pts[i + 1], L = Math.hypot(bx - ax, bz - az);
-        if (L < 60) continue;
-        const nx = -(bz - az) / L, nz = (bx - ax) / L, off = rd.w / 2 + 3.5;
-        for (let s2 = 5; s2 < L - 5; s2 += 13) for (const sd of [-1, 1]) {
-          const px = ax + ((bx - ax) * s2) / L + nx * off * sd, pz = az + ((bz - az) * s2) / L + nz * off * sd, u = r();
-          if (u > 0.8 || Math.hypot(px, pz) > R || !pip(px, pz, ring) || !keep(px, pz) || mappedNear(px, pz)) continue;
-          cand.push([Math.hypot(px, pz) * (0.7 + 0.6 * r()), px, pz, MIX.avenue]);
-        }
+    const mappedNear = (x, z) => { for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (near5.has(cell5(x + dx * 5, z + dz * 5))) return true; return false; };
+    // every park, square and wood offers candidate trees; all are drawn from the random stream in a fixed order, then the
+    // nearest are planted until the budget runs out (the old fill went smallest park first, and ran out before any park
+    // over about 1.5 ha: Kensington Gardens and the Bloomsbury squares had no trees but their mapped ones)
+    const cand = [];
+    let np = 0;
+    for (const a of areas) {
+      if (a.kind !== 1 && a.kind !== 3) continue;
+      if (++np % 60 === 0) yield;
+      const ring = a.rings[0];
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      ring.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
+      if (Math.hypot(Math.max(0, Math.abs((x0 + x1) / 2) - (x1 - x0) / 2), Math.max(0, Math.abs((z0 + z1) / 2) - (z1 - z0) / 2)) > R) continue;
+      const big = (x1 - x0) * (z1 - z0) > 120000, wood = a.kind === 3;
+      const step = big ? 14 : 9;
+      // the park's own paths: kept clear, and in the big parks the long straight walks are avenues
+      const own = big ? paths.filter((rd) => rd.pts.some(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1)) : [];
+      const onPath = (px, pz) => own.some((rd) => { for (let i = 0; i + 1 < rd.pts.length; i++) if (segD(px, pz, rd.pts[i][0], rd.pts[i][1], rd.pts[i + 1][0], rd.pts[i + 1][1]) < rd.w / 2 + 2) return true; return false; });
+      for (let x = x0 + 3; x < x1; x += step) for (let z = z0 + 3; z < z1; z += step) {
+        const px = x + (rr() - 0.5) * step * 0.8, pz = z + (rr() - 0.5) * step * 0.8, u = rr();
+        const d = Math.hypot(px, pz);
+        if (d > R || !pip(px, pz, ring) || !keep(px, pz)) continue;
+        const e = edgeD(px, pz, ring);
+        let pr, mix;
+        let dense = false;
+        if (wood) { pr = 0.8; mix = MIX.wood; dense = true; }
+        else if (big) {
+          const g = vn(px / 60, pz / 60) * 0.65 + vn(px / 23 + 7.3, pz / 23 - 2.1) * 0.35;
+          if (e < 10) { pr = 0.62; mix = MIX.belt; } else if (g > 0.6) { pr = 0.46; mix = MIX.grove; dense = true; } else if (g > 0.5) { pr = 0.15; mix = MIX.grove; } else { pr = 0.045; mix = MIX.lawn; }
+        } else if (e < 10) { pr = 0.8; mix = MIX.square; } else { pr = 0.3; mix = MIX.lawn; }
+        if (u >= pr || mappedNear(px, pz) || (big && onPath(px, pz))) continue;
+        cand.push([d * (0.7 + 0.6 * rr()), px, pz, mix, dense]);
       }
-    });
+      // avenues: both sides of a big park's straight walks over 60 m, a tree every 13 m, 3.5 m off the path's edge
+      own.forEach((rd) => {
+        for (let i = 0; i + 1 < rd.pts.length; i++) {
+          const [ax, az] = rd.pts[i], [bx, bz] = rd.pts[i + 1], L = Math.hypot(bx - ax, bz - az);
+          if (L < 60) continue;
+          const nx = -(bz - az) / L, nz = (bx - ax) / L, off = rd.w / 2 + 3.5;
+          for (let s2 = 5; s2 < L - 5; s2 += 13) for (const sd of [-1, 1]) {
+            const px = ax + ((bx - ax) * s2) / L + nx * off * sd, pz = az + ((bz - az) * s2) / L + nz * off * sd, u = rr();
+            if (u > 0.8 || Math.hypot(px, pz) > R || !pip(px, pz, ring) || !keep(px, pz) || mappedNear(px, pz)) continue;
+            cand.push([Math.hypot(px, pz) * (0.7 + 0.6 * rr()), px, pz, MIX.avenue]);
+          }
+        }
+      });
+    }
+    cand.sort((p, q) => p[0] - q[0]);
+    for (const [, px, pz, mix, dense] of cand) { const t = mkTree(px, pz, pick(mix), 0); if (take(dense ? thinner(t) : t, true) === null) break; }
   }
-  cand.sort((p, q) => p[0] - q[0]);
-  for (const [, px, pz, mix, dense] of cand) { const t = mkTree(px, pz, pick(mix), 0); if (!take(dense ? thinner(t) : t) && trees.length >= maxTrees) break; }
+  // The old budget: the map's own trees first (to 60% of the trees), then the fill, in canopy lobes weighed by what a
+  // lobe costs a frame by its distance from the campus
+  const oldTake = (out) => (t) => {
+    const c = t[5] * lobeCost(t[0], t[1]);
+    if (out.length >= maxTrees || out.lobes + t[5] > maxLobes || out.cost + c > maxCost) return out.length >= maxTrees ? null : false;
+    out.push(t); out.lobes += t[5]; out.cost += c; return true;
+  };
+  // canopies (see the meshes below): their levels' triangles, for the budget by the camera's own frames
+  const lobe = treeLevels(5), blobGeo = treeGeometry(5, 0);
+  const triOf = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+  const views = (camViews || []).map((v) => ({ x: v.pos[0], y: v.pos[1], z: v.pos[2], fru: new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().fromArray(v.m)), td: new Map(), cv: new Map() }));
+  const mapped = real.filter(([, i]) => i / 3 < TN).map(([, i]) => i);
+  if (!views.length) {
+    // (no camera path given: the old budget over the map's own trees, as before the inventories)
+    const out = Object.assign(trees, { lobes: 0, cost: 0 });
+    yield* plant(r, mapped, (t) => oldTake(out)(t), () => trees.length >= maxTrees * 0.6);
+    lobesN = out.lobes; costN = out.cost;
+  } else {
+    // The budget by the camera's own frames. A tree costs, in each of the views along the intro's path (camViews,
+    // engine.js) whose frustum takes in its 200 m cell, its lobes' triangles at the level its 400 m tile is drawn at
+    // there (as inst draws them: near, from 300 m the 20-triangle lobe, from 850 m half the lobes, from 1800 m one blob,
+    // and its trunk within 700 m), counted apart by view and level; and its vertices. The old selection, run dry on its
+    // own random stream over the map's own trees, sets what each view and level may draw, so no frame draws more than
+    // it did; the real trees, the map's and the inventories', go first, nearest the campus, but leave the fill FILL_KEEP
+    // of what it drew in each, so the parks keep their woods where the streets' trees crowd the near views
+    const FILL_KEEP = 0.75;
+    const lt = [triOf(mobile ? lobe.mid : lobe.near), triOf(lobe.far), triOf(lobe.far) * 0.5], bt = triOf(blobGeo);
+    const lobeV = lobe.near.attributes.position.count, treeV = blobGeo.attributes.position.count + 6;
+    const sph = new THREE.Sphere(new THREE.Vector3(), CELL * 0.75 + 18);
+    const costOf = (t) => {
+      const x = t[0], z = t[1], tk = tileOf(x, z), cx = Math.floor((x + H) / CELL), cz = Math.floor((z + H) / CELL), ck = cx * 1000 + cz, out = [];
+      for (let v = 0; v < views.length; v++) {
+        const w = views[v];
+        let vis = w.cv.get(ck);
+        if (vis === undefined) { sph.center.set(cx * CELL - H + CELL / 2, 12, cz * CELL - H + CELL / 2); vis = w.fru.intersectsSphere(sph); w.cv.set(ck, vis); }
+        if (!vis) continue;
+        let d = w.td.get(tk);
+        if (d === undefined) { const [tx, tz] = tileC(tk); d = Math.hypot(w.x - tx, w.y, w.z - tz); w.td.set(tk, d); }
+        const b = d < 300 ? 0 : d < 850 ? 1 : d < 1800 ? 2 : 3;
+        out.push(v * 4 + b, (b < 3 ? t[5] * lt[b] : bt) + (d < 700 ? 6 : 0));
+      }
+      return out;
+    };
+    const NC = views.length * 4, B = new Float64Array(NC), F = new Float64Array(NC), U = new Float64Array(NC);
+    let BV = 0, FV = 0, UV = 0;
+    {
+      const base = Object.assign([], { lobes: 0, cost: 0 }), fillOf = new Set(), tk = oldTake(base);
+      yield* plant(rng(site.length * 977 + 31), mapped, (t, fill) => { const ok = tk(t); if (ok && fill) fillOf.add(t); return ok; }, () => base.length >= maxTrees * 0.6);
+      base.forEach((t) => { const c = costOf(t), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[c[i]] += c[i + 1]; if (fill) F[c[i]] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
+    }
+    let nInv = 0, nFill = 0;
+    yield* plant(r, real.map(([, i]) => i), (t, fill) => {
+      if (trees.length >= maxTrees * 2) return null;
+      const keepF = fill ? 0 : FILL_KEEP, vv = t[5] * lobeV + treeV;
+      if (UV + vv > BV - keepF * FV) return false;
+      const c = costOf(t);
+      // (a tree none of the views takes in would spend vertices on nothing)
+      if (!c.length) return false;
+      for (let i = 0; i < c.length; i += 2) if (U[c[i]] + c[i + 1] > B[c[i]] - keepF * F[c[i]] + 1e-6) return false;
+      for (let i = 0; i < c.length; i += 2) U[c[i]] += c[i + 1];
+      UV += vv; trees.push(t); lobesN += t[5];
+      if (fill) nFill++; else if (t.inv) nInv++;
+      return true;
+    }, () => false);
+    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}), fill ${nFill}`;
+  }
   yield 'city:tree-meshes';
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
   const LEAF = [null, ['#5d7438', '#667c3c', '#55692f', '#71823f', '#5f7034'], ['#4f6b35', '#46602f', '#55703a', '#3f5a2c', '#4b6532'],
@@ -2390,7 +2492,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     m4.compose(pos.set(x, 0, z), q0, scl.set(f === 1 ? 0.6 : f === 4 ? 0.32 : 0.45, Math.max(1, bot + cr * 0.15), f === 1 ? 0.6 : f === 4 ? 0.32 : 0.45));
     trunk.push([m4.clone(), new THREE.Color(BARK[f]).multiplyScalar(0.9 + r() * 0.2)]);
   });
-  group.userData.trees = { n: trees.length, lobes: lobesN + ', cost ' + Math.round(costN), forms: [1, 2, 3, 4, 5].map((k) => trees.filter((t) => t[4] === k).length).join('/') };
+  group.userData.trees = { n: trees.length, lobes: lobesN + ', ' + (typeof costN === 'number' ? 'cost ' + Math.round(costN) : costN), forms: [1, 2, 3, 4, 5].map((k) => trees.filter((t) => t[4] === k).length).join('/') };
   // trunks: three-sided and open at both ends (under the canopy and on the ground): 6 triangles, not 10
   const bx2 = new THREE.BufferGeometry();
   {
@@ -2405,9 +2507,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // across there, and many overlapping in a crown under the foliage's mottling), all on the same vertices; half of them,
   // larger, from 850 m (about 6 pixels); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
   // Distances are from each 400 m tile's centre
-  const lobe = treeLevels(5);
   inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, 300, null,
-    [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: treeGeometry(5, 0), at: 1800, list: blob }]);
+    [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: blobGeo, at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
 

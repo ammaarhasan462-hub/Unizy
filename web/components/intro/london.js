@@ -48,7 +48,7 @@ const LANDMARK_SITES = { senate: [-320, 190], museum: [-560, 330], uch: [190, 16
 
 // buildLondon builds it all at once; buildLondonGen yields between slices (see buildCityGen)
 export function buildLondon(renderer, opts) { return runGen(buildLondonGen(renderer, opts)); }
-export function* buildLondonGen(renderer, { mobile, city: cityData }) {
+export function* buildLondonGen(renderer, { mobile, city: cityData, views = null }) {
   const r = rng(1234);
   const group = new THREE.Group();
   // the real Bloomsbury from OpenStreetMap when it has loaded; the hand-built grid below otherwise
@@ -71,7 +71,7 @@ export function* buildLondonGen(renderer, { mobile, city: cityData }) {
       ctx.fillStyle = '#64843f'; box(-40, 30, -6, 100); box(6, 30, 40, 100);
       ctx.fillStyle = '#c9c1ad'; box(-6, 14, 6, 108);
     };
-    try { real = yield* buildCityGen(cityData, { mobile, H, site: 'ucl', keep: keepReal, shade, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
+    try { real = yield* buildCityGen(cityData, { mobile, H, site: 'ucl', keep: keepReal, shade, paint, views }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
   yield 'world:landmarks';
   const { xl, zl } = streets(r);

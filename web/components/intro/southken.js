@@ -80,7 +80,7 @@ const SM_EA = [-135, 120.5, -131.5, 149, -130, 149, -127.5, 170, -68.5, 163, -73
 
 // buildSouthKen builds it all at once; buildSouthKenGen yields between slices (see buildCityGen)
 export function buildSouthKen(renderer, opts) { return runGen(buildSouthKenGen(renderer, opts)); }
-export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
+export function* buildSouthKenGen(renderer, { mobile, city: cityData, views = null }) {
   const r = rng(4321);
   const group = new THREE.Group();
   let real = null;
@@ -105,7 +105,7 @@ export function* buildSouthKenGen(renderer, { mobile, city: cityData }) {
       for (let z = 220; z < 272; z += 2.5) { ctx.beginPath(); ctx.moveTo(...toPx(-185, z)); ctx.lineTo(...toPx(-140, z)); ctx.stroke(); }
       ctx.restore();
     };
-    try { real = yield* buildCityGen(cityData, { mobile, H, site: 'imperial', keep, skip, paint }); group.add(real.group); } catch (e) { console.error(e); real = null; }
+    try { real = yield* buildCityGen(cityData, { mobile, H, site: 'imperial', keep, skip, paint, views }); group.add(real.group); } catch (e) { console.error(e); real = null; }
   }
   yield 'world:landmarks';
   const shiftSince = (mark, [dx, dz]) => { if (!real) return; for (let i = mark; i < group.children.length; i++) { group.children[i].position.x += dx; group.children[i].position.z += dz; } };

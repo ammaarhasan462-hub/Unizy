@@ -45,6 +45,23 @@ const KEYS = [
   [1.0, [0.0, 5.54, -45.74], [0.01, 5.262, -45.99]],
 ];
 
+// the camera's frames over the city along a path of keys, from where it comes out of the clouds down to the campus
+// (progress 0.3 to 0.7, every 0.02, and the intro's 0.47 frame), framed as the window is now: [{ pos, m: its
+// projection times view matrix }]. The city weighs its trees by what they cost in these (city.js)
+function camViews(keys) {
+  const posAt = makeTrack(keys, 1), lookAt = makeTrack(keys, 2), a = new THREE.Vector3(), b = new THREE.Vector3();
+  const w = (typeof window !== 'undefined' && window.innerWidth) || 1280, h = (typeof window !== 'undefined' && window.innerHeight) || 800;
+  const cam = new THREE.PerspectiveCamera(w / h < 0.8 ? 66 : 50, w / h, 2, 60000), m = new THREE.Matrix4();
+  const ps = [];
+  for (let i = 0; i <= 20; i++) ps.push(0.3 + i * 0.02);
+  ps.push(0.47);
+  return ps.map((p) => {
+    posAt(p, a); lookAt(p, b);
+    cam.position.copy(a); cam.lookAt(b); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    return { pos: a.toArray(), m: m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).toArray() };
+  });
+}
+
 // monotone cubic (Fritsch–Carlson) per component, keyed on progress: smooth, no overshoot
 function makeTrack(keys, idx) {
   const t = keys.map((k) => k[0]);
@@ -173,7 +190,8 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   const pending = !!(city && typeof city.then === 'function');
   const streamed = pending || !!(city && city.data && city.data.rv && city.data.rv.length);
   let cityData = pending ? null : city;
-  const worldGen = () => (imp ? buildSouthKenGen(renderer, { mobile, city: cityData }) : generic ? buildCityWorldGen(renderer, { mobile, city: cityData, site: uni, keepRects: W.keep, landmarks: W.landmarks || {} }) : buildLondonGen(renderer, { mobile, city: cityData }));
+  // (the camera's frames along the intro's path, for the city's tree budget: camViews)
+  const worldGen = () => { const views = camViews(W.keys); return imp ? buildSouthKenGen(renderer, { mobile, city: cityData, views }) : generic ? buildCityWorldGen(renderer, { mobile, city: cityData, site: uni, keepRects: W.keep, landmarks: W.landmarks || {}, views }) : buildLondonGen(renderer, { mobile, city: cityData, views }); };
   const campus = () => (imp ? buildImperial({ mobile }) : uni === 'qmul' ? buildQMUL({ mobile }) : uni === 'lse' ? buildLSE({ mobile }) : uni === 'kcl' ? buildKCL({ mobile }) : buildUCL({ mobile }));
   let london, ucl;
   let worldReady = false, disposed = false;
