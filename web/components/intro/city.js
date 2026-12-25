@@ -2401,6 +2401,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     const qp = (n, d) => { try { const v = new URLSearchParams(window.location.search).get(n); return v != null && v !== '' ? +v : d; } catch (e) { return d; } };
     const FILL_KEEP = qp('treekeep', 0.75);
     const rej = [0, 0, 0, 0, 0, 0];
+    // (each view's levels budgeted apart, or each view's triangles as one)
+    const BANDS = qp('treebands', 0) > 0, ci = (j) => (BANDS ? j : j >> 2);
     const lt = [triOf(mobile ? lobe.mid : lobe.near), triOf(lobe.far), triOf(lobe.far) * 0.5], bt = triOf(blobGeo);
     const lobeV = lobe.near.attributes.position.count, treeV = blobGeo.attributes.position.count + 6;
     const sph = new THREE.Sphere(new THREE.Vector3(), CELL * 0.75 + 18);
@@ -2423,7 +2425,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     {
       const base = Object.assign([], { lobes: 0, cost: 0 }), fillOf = new Set(), tk = oldTake(base);
       yield* plant(rng(site.length * 977 + 31), mapped, (t, fill) => { const ok = tk(t); if (ok && fill) fillOf.add(t); return ok; }, () => base.length >= maxTrees * 0.6);
-      base.forEach((t) => { const c = costOf(t), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[c[i]] += c[i + 1]; if (fill) F[c[i]] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
+      base.forEach((t) => { const c = costOf(t), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < c.length; i += 2) { B[ci(c[i])] += c[i + 1]; if (fill) F[ci(c[i])] += c[i + 1]; } BV += vv; if (fill) FV += vv; });
     }
     let nInv = 0, nFill = 0;
     yield* plant(r, real.map(([, i]) => i), (t, fill) => {
@@ -2433,8 +2435,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       const c = costOf(t);
       // (a tree none of the views takes in would spend vertices on nothing)
       if (!c.length) { rej[5]++; return false; }
-      for (let i = 0; i < c.length; i += 2) if (U[c[i]] + c[i + 1] > B[c[i]] - keepF * F[c[i]] + 1e-6) { rej[c[i] % 4]++; return false; }
-      for (let i = 0; i < c.length; i += 2) U[c[i]] += c[i + 1];
+      for (let i = 0; i < c.length; i += 2) { const j = ci(c[i]); if (U[j] + c[i + 1] > B[j] - keepF * F[j] + 1e-6) { rej[c[i] % 4]++; return false; } }
+      for (let i = 0; i < c.length; i += 2) U[ci(c[i])] += c[i + 1];
       UV += vv; trees.push(t); lobesN += t[5];
       if (fill) nFill++; else if (t.inv) nInv++;
       return true;
