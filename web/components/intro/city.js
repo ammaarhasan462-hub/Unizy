@@ -2403,7 +2403,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     // and its trunk within 700 m), counted apart by view and level (the old levels' distances: 300, 850, 1800 m); and its
     // vertices. The old selection, run dry on its own random stream over the map's own trees and costed at the old
     // levels (the blob from 1800 m), sets what each view and level may draw, so no frame draws more than it did; the real
-    // trees, the map's and the inventories', go first, nearest the campus, but leave the fill FILL_KEEP of what it drew
+    // trees, the map's and then the inventories', go first, nearest the campus, but leave the fill FILL_KEEP of what it drew
     // in each, so the parks keep their woods where the streets' trees crowd the views. A tree no view takes in is left
     // out. (Tried 2026-12-24: each view's triangles as one budget, not by level: the near trees then crowded out the far
     // ones, 3821 trees at UCL desktop against 5279 by level and 6367 before)
@@ -2445,7 +2445,11 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       base.forEach((t) => { const n = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < n; i += 2) { B[cs[i]] += cs[i + 1]; if (fill) F[cs[i]] += cs[i + 1]; } BV += vv; if (fill) FV += vv; });
     }
     let nInv = 0, nFill = 0;
-    plant(r, real.map(([, i]) => i), (t, fill) => {
+    // (the map's own trees before the inventories': the mapped rows the old selection drew, the Embankment's planes, keep
+    // their place, and the inventories' fill the room the blob level and the fill's share leave. Tried 2026-12-24 with
+    // one list nearest the campus first: the inventories' street trees round the campus took the views' budgets, and
+    // LSE's Embankment and its gardens went bare)
+    plant(r, [...mapped, ...real.filter(([, i]) => i / 3 >= TN).map(([, i]) => i)], (t, fill) => {
       if (trees.length >= maxTrees * 2) return null;
       const keepF = fill ? 0 : FILL_KEEP, vv = t[5] * lobeV + treeV;
       if (UV + vv > BV - keepF * FV) { rej[4]++; return false; }
