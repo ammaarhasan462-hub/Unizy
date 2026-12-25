@@ -1878,26 +1878,13 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   {
     const ctx = mapTex.image.getContext('2d');
     // The speckles: tens of thousands of small rects, each drawn from the random stream as before, but bucketed by its
-    // colour (quantised a few levels finer than shows at their opacity) and filled as one path a colour: a few hundred
-    // fills where each rect was a colour string to parse and a fill of its own. (Rects of one colour overlapping in a
-    // path are filled once, not twice: rare at these sizes and densities)
+    // colour (quantised a few levels finer than shows at their opacity) and drawn a colour at a time: one colour string
+    // to parse a bucket, not one a rect. (Filling a bucket as one path was slower: its rasterising costs more than the
+    // rects' one by one; so are the contact shadows as one path, and the roads as one path a width)
     const spk = new Map();
     const q6 = (v) => Math.round(v / 6) * 6;
     const dot = (st, x, y, w, h) => { let a = spk.get(st); if (!a) spk.set(st, (a = [])); a.push(x, y, w, h); };
-    const flush = () => { spk.forEach((a, st) => { ctx.fillStyle = st; ctx.beginPath(); for (let i = 0; i < a.length; i += 4) ctx.rect(a[i], a[i + 1], a[i + 2], a[i + 3]); ctx.fill(); }); spk.clear(); };
-    // the outlines that are filled with one style (contact shadows, basement areas) as one path, each turned the same
-    // way round so the nonzero rule fills where they overlap
-    const polysOne = (fs) => {
-      ctx.beginPath();
-      fs.forEach((f) => {
-        let a2 = 0;
-        for (let i = 0, j = f.length - 1; i < f.length; j = i++) a2 += (f[j][0] - f[i][0]) * (f[j][1] + f[i][1]);
-        const n = f.length;
-        for (let i = 0; i < n; i++) { const [x, z] = f[a2 < 0 ? n - 1 - i : i]; const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }
-        ctx.closePath();
-      });
-      ctx.fill();
-    };
+    const flush = () => { spk.forEach((a, st) => { ctx.fillStyle = st; for (let i = 0; i < a.length; i += 4) ctx.fillRect(a[i], a[i + 1], a[i + 2], a[i + 3]); }); spk.clear(); };
     // blocks between the streets: London's mix of yards, back gardens and paving
     ctx.fillStyle = '#7d7868';
     ctx.fillRect(0, 0, S, S);
@@ -1926,17 +1913,10 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     yield;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     // pavements under the carriageways, then footpaths, then the roads by class (minor first)
-    // (each opaque layer stroked as one path a width: the same pixels as a stroke a road, in a few strokes)
-    const strokeBy = (rds, style, width) => {
-      const by = new Map();
-      rds.forEach((rd) => { const w = width(rd); if (!by.has(w)) by.set(w, []); by.get(w).push(rd); });
-      ctx.strokeStyle = style;
-      by.forEach((rs, w) => { ctx.lineWidth = w; ctx.beginPath(); rs.forEach((rd) => rd.pts.forEach(([x, z], i) => { const [a, b] = toPx(x, z); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); })); ctx.stroke(); });
-    };
-    strokeBy(roads.filter((rd) => rd.cls <= 3), '#aaa395', (rd) => (rd.w + (rd.cls <= 2 ? 6 : 2)) * k);
-    strokeBy(roads.filter((rd) => rd.cls === 5), '#b9b2a2', (rd) => Math.max(1, rd.w * k));
-    strokeBy(roads.filter((rd) => rd.cls === 4), '#b5ae9e', (rd) => rd.w * k);
-    [3, 2, 1, 0].forEach((cls) => strokeBy(roads.filter((rd) => rd.cls === cls), cls === 3 ? '#57585a' : '#47494c', (rd) => rd.w * k));
+    roads.filter((rd) => rd.cls <= 3).forEach((rd) => { ctx.strokeStyle = '#aaa395'; ctx.lineWidth = (rd.w + (rd.cls <= 2 ? 6 : 2)) * k; line(ctx, rd.pts); ctx.stroke(); });
+    roads.filter((rd) => rd.cls === 5).forEach((rd) => { ctx.strokeStyle = '#b9b2a2'; ctx.lineWidth = Math.max(1, rd.w * k); line(ctx, rd.pts); ctx.stroke(); });
+    roads.filter((rd) => rd.cls === 4).forEach((rd) => { ctx.strokeStyle = '#b5ae9e'; ctx.lineWidth = rd.w * k; line(ctx, rd.pts); ctx.stroke(); });
+    [3, 2, 1, 0].forEach((cls) => roads.filter((rd) => rd.cls === cls).forEach((rd) => { ctx.strokeStyle = cls === 3 ? '#57585a' : '#47494c'; ctx.lineWidth = rd.w * k; line(ctx, rd.pts); ctx.stroke(); }));
     // lane markings: dashed centre lines, solid edge lines on the main roads
     ctx.strokeStyle = 'rgba(232,229,218,.8)';
     roads.filter((rd) => rd.cls <= 1).forEach((rd) => {
@@ -1964,17 +1944,29 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     (data.rl || []).forEach((f) => { const pts = dec(f); ctx.strokeStyle = '#5b5248'; ctx.lineWidth = 5 * k; line(ctx, pts); ctx.stroke(); ctx.strokeStyle = 'rgba(160,160,165,.6)'; ctx.lineWidth = Math.max(1, 0.4 * k); line(ctx, pts); ctx.stroke(); });
     // contact shadow under every building
     ctx.fillStyle = 'rgba(30,28,25,.5)';
-    polysOne(footprints);
+    footprints.forEach((f) => { poly(ctx, [f]); ctx.fill(); });
     yield;
     // the basement areas behind the railings
     ctx.fillStyle = 'rgba(22,21,19,.8)';
-    polysOne(areaPaint);
+    areaPaint.forEach((q) => { poly(ctx, [q]); ctx.fill(); });
     if (paint) paint(ctx, toPx, k);
-    for (let i = 0; i < (mobile ? 20000 : 60000); i++) {
-      const v = Math.round((90 + r() * 70) / 3) * 3;
-      dot(`rgba(${v},${Math.round(v * 0.97)},${Math.round(v * 0.9)},.06)`, r() * S, r() * S, 2, 2);
+    // the faint grain over it all: a tile of the 2-pixel dots a quarter of the map across, its share of them, filled over
+    // the map as a pattern (one fill, not 60,000; at 6% each the repeat does not show). The random stream moves on as
+    // if each dot had been drawn from it, so everything after is as before
+    {
+      const n = mobile ? 20000 : 60000, TS2 = S / 4, tc = document.createElement('canvas');
+      tc.width = tc.height = TS2;
+      const tx = tc.getContext('2d'), rt = rng(S + 17);
+      for (let i = 0; i < n / 16; i++) {
+        const v = Math.round((90 + rt() * 70) / 3) * 3;
+        dot(`rgba(${v},${Math.round(v * 0.97)},${Math.round(v * 0.9)},.06)`, rt() * TS2, rt() * TS2, 2, 2);
+      }
+      spk.forEach((a, st) => { tx.fillStyle = st; for (let i = 0; i < a.length; i += 4) tx.fillRect(a[i], a[i + 1], 2, 2); });
+      spk.clear();
+      for (let i = 0; i < n * 3; i++) r();
+      ctx.fillStyle = ctx.createPattern(tc, 'repeat');
+      ctx.fillRect(0, 0, S, S);
     }
-    flush();
   }
   mapTex.needsUpdate = true;
   mapTex.anisotropy = 16;
@@ -2389,6 +2381,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   };
   // canopies (see the meshes below): their levels' triangles, for the budget by the camera's own frames
   const lobe = treeLevels(5), blobGeo = treeGeometry(5, 0);
+  const NEAR_AT = (() => { try { const v = new URLSearchParams(window.location.search).get('treenear'); return v ? +v : 300; } catch (e) { return 300; } })();
   const triOf = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
   const views = (camViews || []).map((v) => ({ x: v.pos[0], y: v.pos[1], z: v.pos[2], fru: new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().fromArray(v.m)), td: new Map(), cv: new Map() }));
   const mapped = real.filter(([, i]) => i / 3 < TN).map(([, i]) => i);
@@ -2405,7 +2398,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     // own random stream over the map's own trees, sets what each view and level may draw, so no frame draws more than
     // it did; the real trees, the map's and the inventories', go first, nearest the campus, but leave the fill FILL_KEEP
     // of what it drew in each, so the parks keep their woods where the streets' trees crowd the near views
-    const FILL_KEEP = 0.75;
+    const qp = (n, d) => { try { const v = new URLSearchParams(window.location.search).get(n); return v != null && v !== '' ? +v : d; } catch (e) { return d; } };
+    const FILL_KEEP = qp('treekeep', 0.75);
+    const rej = [0, 0, 0, 0, 0, 0];
     const lt = [triOf(mobile ? lobe.mid : lobe.near), triOf(lobe.far), triOf(lobe.far) * 0.5], bt = triOf(blobGeo);
     const lobeV = lobe.near.attributes.position.count, treeV = blobGeo.attributes.position.count + 6;
     const sph = new THREE.Sphere(new THREE.Vector3(), CELL * 0.75 + 18);
@@ -2418,7 +2413,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         if (!vis) continue;
         let d = w.td.get(tk);
         if (d === undefined) { const [tx, tz] = tileC(tk); d = Math.hypot(w.x - tx, w.y, w.z - tz); w.td.set(tk, d); }
-        const b = d < 300 ? 0 : d < 850 ? 1 : d < 1800 ? 2 : 3;
+        const b = d < NEAR_AT ? 0 : d < 850 ? 1 : d < 1800 ? 2 : 3;
         out.push(v * 4 + b, (b < 3 ? t[5] * lt[b] : bt) + (d < 700 ? 6 : 0));
       }
       return out;
@@ -2434,17 +2429,17 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     yield* plant(r, real.map(([, i]) => i), (t, fill) => {
       if (trees.length >= maxTrees * 2) return null;
       const keepF = fill ? 0 : FILL_KEEP, vv = t[5] * lobeV + treeV;
-      if (UV + vv > BV - keepF * FV) return false;
+      if (UV + vv > BV - keepF * FV) { rej[4]++; return false; }
       const c = costOf(t);
       // (a tree none of the views takes in would spend vertices on nothing)
-      if (!c.length) return false;
-      for (let i = 0; i < c.length; i += 2) if (U[c[i]] + c[i + 1] > B[c[i]] - keepF * F[c[i]] + 1e-6) return false;
+      if (!c.length) { rej[5]++; return false; }
+      for (let i = 0; i < c.length; i += 2) if (U[c[i]] + c[i + 1] > B[c[i]] - keepF * F[c[i]] + 1e-6) { rej[c[i] % 4]++; return false; }
       for (let i = 0; i < c.length; i += 2) U[c[i]] += c[i + 1];
       UV += vv; trees.push(t); lobesN += t[5];
       if (fill) nFill++; else if (t.inv) nInv++;
       return true;
     }, () => false);
-    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}), fill ${nFill}`;
+    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}), fill ${nFill}; turned away ${rej.join('/')}`;
   }
   yield 'city:tree-meshes';
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
@@ -2507,7 +2502,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // across there, and many overlapping in a crown under the foliage's mottling), all on the same vertices; half of them,
   // larger, from 850 m (about 6 pixels); and one blob a tree from 1800 m (where a tree is about 4 pixels across).
   // Distances are from each 400 m tile's centre
-  inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, 300, null,
+  inst(mobile ? lobe.mid : lobe.near, leafMaterial('city-leaf'), canopy, true, lobe.far, NEAR_AT, null,
     [{ geo: lobe.far, at: 850, keep: 2, grow: 1.2 }, { geo: blobGeo, at: 1800, list: blob }]);
   // trunks: half a metre wide and under the canopy (about a pixel from 700 m), so not drawn beyond 700 m of their tile
   inst(bx2, plainMaterial({ roughness: 0.9 }, 'city-trunk'), trunk, false, 'none', 700);
