@@ -1,5 +1,5 @@
 status: success
-sha: 0dbdd11244f60f77141005e41e7bda9f3a1697a6
+sha: 5890f1be61650d42cccbaddd1596b8b49b6213f2
 --- build
 
 > unizy-landing@1.0.0 build
@@ -9,7 +9,7 @@ sha: 0dbdd11244f60f77141005e41e7bda9f3a1697a6
    ▲ Next.js 15.5.29
 
    Creating an optimized production build ...
- ✓ Compiled successfully in 8.0s
+ ✓ Compiled successfully in 8.7s
    Skipping linting
    Checking validity of types ...
    Collecting page data ...
@@ -52,4 +52,4 @@ unizy-landing@1.0.0 /home/runner/work/Unizy/Unizy/web
 
 --- install
 
-added 116 packages in 9s
+added 116 packages in 10s
