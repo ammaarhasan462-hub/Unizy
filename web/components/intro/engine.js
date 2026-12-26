@@ -420,6 +420,19 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   // draw everything once into a tiny offscreen target (culling off, hidden parts shown, shadows on), so every
   // buffer and texture is on the GPU before the scroll reaches it instead of uploading mid-flight
   const warmRT = new THREE.WebGLRenderTarget(16, 16);
+  // ... and with every draw of nothing: each draw goes through the renderer as it would (its program compiled and
+  // bound, its textures and its buffers uploaded, its index bound) but draws no vertices (a zero-length range). The
+  // warm-up and upload passes only exist for the uploads: their vertex work, every part of the world with culling off,
+  // was most of the start-up under software rendering
+  const bare = (f) => {
+    const o = renderer.renderBufferDirect;
+    renderer.renderBufferDirect = function (cam, sc, geo, mat, obj) {
+      const dr = geo.drawRange, s0 = dr.start, c0 = dr.count;
+      dr.start = 0; dr.count = 0;
+      try { o.call(this, cam, sc, geo, mat, obj, null); } finally { dr.start = s0; dr.count = c0; }
+    };
+    try { return f(); } finally { renderer.renderBufferDirect = o; }
+  };
   function warmup() {
     if (disposed) return;
     const changed = [];
@@ -428,7 +441,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     try {
       renderer.shadowMap.needsUpdate = true;
       renderer.setRenderTarget(warmRT);
-      withNear(() => renderer.render(scene, camera));
+      bare(() => withNear(() => renderer.render(scene, camera)));
     } catch (e) { /* ignore */ }
     renderer.setRenderTarget(prevRT);
     changed.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; });
@@ -557,7 +570,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
         parts.forEach((o, j) => { o.visible = j >= i && j < i + 6; });
         const culled = [];
         parts.slice(i, i + 6).forEach((o) => o.traverse((c) => { culled.push([c, c.frustumCulled, c.visible]); c.frustumCulled = false; c.visible = true; }));
-        try { renderer.setRenderTarget(warmRT); withNear(() => renderer.render(scene, camera)); } catch (e) { /* ignore */ }
+        try { renderer.setRenderTarget(warmRT); bare(() => withNear(() => renderer.render(scene, camera))); } catch (e) { /* ignore */ }
         renderer.setRenderTarget(prevRT);
         culled.forEach(([c, f, v]) => { c.frustumCulled = f; c.visible = v; });
         parts.forEach((o, j) => { o.visible = was[j]; });
