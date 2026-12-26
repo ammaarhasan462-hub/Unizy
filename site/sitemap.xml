@@ -913,6 +913,9 @@
   <url><loc>https://unizy.uk/modules/PHAS0008</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAS0009</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAS0010</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHAS0011</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHAS0012</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHAS0017</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAY0001</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAY0002</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAY0003</loc><lastmod>2026-12-23</lastmod></url>
@@ -921,6 +924,9 @@
   <url><loc>https://unizy.uk/modules/PHAY0078</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAY0081</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHAY0082</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHDE0002</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHDE0067</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHDE0068</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHIL0001</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHIL0002</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHIL0003</loc><lastmod>2026-11-24</lastmod></url>
@@ -944,7 +950,18 @@
   <url><loc>https://unizy.uk/modules/PHIL0195</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHIL0200</loc><lastmod>2026-11-26</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHOL0001</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PHOL0002</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://unizy.uk/modules/PHYS40002</loc><lastmod>2026-11-12</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0001</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0003</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0004</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0006</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0007</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0008</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0011</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0061</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0062</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PLIN0064</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://unizy.uk/modules/POL105</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/POL108</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/POL110</loc><lastmod>2026-11-11</lastmod></url>
@@ -981,6 +998,7 @@
   <url><loc>https://unizy.uk/modules/POLS0088</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://unizy.uk/modules/POLS0090</loc><lastmod>2026-11-30</lastmod></url>
   <url><loc>https://unizy.uk/modules/POLS0111</loc><lastmod>2026-11-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/PORT0001</loc><lastmod>2026-12-26</lastmod></url>
   <url><loc>https://unizy.uk/modules/PSY121</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/PSY211</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/PSY215</loc><lastmod>2026-11-12</lastmod></url>
