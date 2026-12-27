@@ -2302,10 +2302,10 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // real trees stand at 15-140 a hectare and its lawns are open; an unsurveyed park has 0-7. In a surveyed park the
   // fill would only scatter trees over the lawns between the real masses, so it plants none there (SURVEYED: at least
   // 20 real trees and 8 a hectare)
-  const surveyed = new Set();
+  const surveyed = new Set(), inSurveyed = new Set();
   {
     const g = new Map(), GC = 50, gk = (x, z) => Math.floor(x / GC) * 100003 + Math.floor(z / GC);
-    real.forEach(([, i]) => { const x = T[i] / 10, z = T[i + 1] / 10, k = gk(x, z); if (!g.has(k)) g.set(k, []); g.get(k).push(x, z); });
+    real.forEach(([, i]) => { const x = T[i] / 10, z = T[i + 1] / 10, k = gk(x, z); if (!g.has(k)) g.set(k, []); g.get(k).push(x, z, i); });
     for (const a of areas) {
       if (a.kind !== 1 && a.kind !== 3) continue;
       const ring = a.rings[0];
@@ -2313,12 +2313,12 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       ring.forEach(([x, z], i) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); const [x2, z2] = ring[(i + 1) % ring.length]; ar += x * z2 - x2 * z; });
       ar = Math.abs(ar) / 2;
       if (ar < 1000) continue;
-      let n = 0;
+      const ins = [];
       for (let cx = Math.floor(x0 / GC); cx <= Math.floor(x1 / GC); cx++) for (let cz = Math.floor(z0 / GC); cz <= Math.floor(z1 / GC); cz++) {
         const c = g.get(cx * 100003 + cz);
-        if (c) for (let j = 0; j < c.length; j += 2) if (pip(c[j], c[j + 1], ring)) n++;
+        if (c) for (let j = 0; j < c.length; j += 3) if (pip(c[j], c[j + 1], ring)) ins.push(c[j + 2]);
       }
-      if (n >= 20 && n / (ar / 1e4) >= 8) surveyed.add(a);
+      if (ins.length >= 20 && ins.length / (ar / 1e4) >= 8) { surveyed.add(a); ins.forEach((i) => inSurveyed.add(i)); }
     }
   }
   // the parks', squares' and woods' candidate trees, once, from the main random stream; each planting skips those its
@@ -2392,6 +2392,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       if (f === 0 || f === 6) f = hm >= 17 ? pick(MIX.tall) : pick(MIX.street.map((w, j) => (f === 6 && j === 4 ? 0 : w)));
       const t = mkTree(x, z, f, hm);
       if (i / 3 >= TN) t.inv = true;
+      if (inSurveyed.has(i)) t.sv = true;
       const ok = take(t, false);
       if (ok) near5.set(cell5(x, z), true);
       else if (ok === null) break;
@@ -2493,15 +2494,16 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       if (fill) nFill++; else if (t.inv) nInv++;
       return true;
     }, () => false);
-    // The second pass: the ghosts' room goes to the real trees the first turned away, in the same order (nearest the
-    // campus, the map's own first). Each view may draw no more triangles than the full fill drew in it, but its levels
+    // The second pass: the ghosts' room goes to the real trees the first turned away: the surveyed parks' own first, so
+    // they keep their masses where their fill is gone, then the rest, each in the first pass's order (nearest the campus,
+    // the map's own first). Each view may draw no more triangles than the full fill drew in it, but its levels
     // lend to each other (in this pass only: everything else is planted by then, so the near trees cannot crowd out the
     // far ones), and no more vertices than the full fill's
     if (nGhost) {
       const NV = views.length, VT = new Float64Array(NV), VU = new Float64Array(NV), UVmax = UV;
       for (let j = 0; j < NC; j++) { VT[j >> 2] += U[j]; U[j] -= G[j]; VU[j >> 2] += U[j]; }
       UV -= GV;
-      for (const t of retry) {
+      for (const t of [...retry.filter((t) => t.sv), ...retry.filter((t) => !t.sv)]) {
         if (trees.length >= maxTrees * 2) break;
         const vv = t[5] * lobeV + treeV;
         if (UV + vv > UVmax) continue;
@@ -2514,7 +2516,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         if (t.inv) nInv++;
       }
     }
-    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}; second pass ${n2}), fill ${nFill}; surveyed parks ${surveyed.size}, fill left out ${nGhost}; turned away ${rej.join('/')}`;
+    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}; second pass ${n2}), fill ${nFill}; surveyed parks ${surveyed.size} (their trees drawn ${trees.filter((t) => t.sv).length}), fill left out ${nGhost}; turned away ${rej.join('/')}`;
   }
   yield 'city:tree-meshes';
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
