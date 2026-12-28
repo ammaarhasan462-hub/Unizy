@@ -202,6 +202,12 @@
   <url><loc>https://unizy.uk/modules/CHEM40006</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://unizy.uk/modules/CHEM60001</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/CHEM60003</loc><lastmod>2026-12-01</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CHME0043</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CHME0044</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CINS0009</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CINS0010</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CINS0018</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CINS0019</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://unizy.uk/modules/CLAS0001</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/CLAS0004</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/CLAS0005</loc><lastmod>2026-12-23</lastmod></url>
@@ -212,6 +218,10 @@
   <url><loc>https://unizy.uk/modules/CLNE0059</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/CLNE0060</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/CLNE0062</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CLNE0063</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CLNE0064</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CLNE0065</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/CLNE0066</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://unizy.uk/modules/CLNE0073</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/CLNE0074</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/COMP0002</loc><lastmod>2026-12-22</lastmod></url>
@@ -1134,6 +1144,7 @@
   <url><loc>https://unizy.uk/modules/SPAN0103</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/SPAN0104</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/SSFA0015</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://unizy.uk/modules/SSFA0016</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://unizy.uk/modules/SSFA0018</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/SSFA0021</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://unizy.uk/modules/SSFA0030</loc><lastmod>2026-12-27</lastmod></url>
@@ -1141,6 +1152,13 @@
   <url><loc>https://unizy.uk/modules/ST102</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://unizy.uk/modules/STAT0002</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://unizy.uk/modules/STAT0003</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://unizy.uk/modules/STAT0004</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://unizy.uk/modules/STAT0021</loc><lastmod>2026-11-26</lastmod></url>
+  <url><loc>https://unizy.uk/modules/STAT0022</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/STAT0040</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/STEP0039</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/STEP0040</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/STEP0041</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unizy.uk/modules/STEP0042</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://unizy.uk/modules/SURG0111</loc><lastmod>2026-12-23</lastmod></url>
 </urlset>
