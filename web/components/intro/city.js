@@ -2321,6 +2321,26 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       if (ins.length >= 20 && ins.length / (ar / 1e4) >= 8) { surveyed.add(a); ins.forEach((i) => inSurveyed.add(i)); }
     }
   }
+  // Real trees in a mass or a close row (at least CROWD_N others within CROWD_D metres): their crowns run together, so
+  // three larger lobes read as the five or six (the fill's groves are drawn so already, thinner()). Beyond THIN_R of the
+  // campus, where the camera never comes within the near level's 300 m of them, and for the small forms (ornamental,
+  // slender, conifer: three or four lobes) everywhere. Only the planting that is drawn thins them: the old selection,
+  // which sets the budgets, keeps their lobes as they were, so the same triangles hold more of the real trees
+  const CROWD_D = 6, CROWD_N = 2, THIN_R = 300;
+  const crowd = new Set();
+  {
+    const g = new Map(), gk = (x, z) => Math.floor(x / CROWD_D) * 100003 + Math.floor(z / CROWD_D);
+    real.forEach(([, i]) => { const x = T[i] / 10, z = T[i + 1] / 10, k = gk(x, z); if (!g.has(k)) g.set(k, []); g.get(k).push(x, z); });
+    real.forEach(([, i]) => {
+      const x = T[i] / 10, z = T[i + 1] / 10, cx = Math.floor(x / CROWD_D), cz = Math.floor(z / CROWD_D);
+      let n = 0;
+      for (let dx = -1; dx <= 1 && n < CROWD_N; dx++) for (let dz = -1; dz <= 1 && n < CROWD_N; dz++) {
+        const c = g.get((cx + dx) * 100003 + cz + dz);
+        if (c) for (let j = 0; j < c.length; j += 2) { const d2 = (c[j] - x) ** 2 + (c[j + 1] - z) ** 2; if (d2 > 0.01 && d2 < CROWD_D * CROWD_D) n++; }
+      }
+      if (n >= CROWD_N) crowd.add(i);
+    });
+  }
   // the parks', squares' and woods' candidate trees, once, from the main random stream; each planting skips those its
   // real trees stand near
   const cand = [];
@@ -2375,7 +2395,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // plant: the real trees (indices into T), then the parks' and squares' fill, every choice drawn from the random stream
   // rr. take(tree, fill) is true when the budget takes it, false when not, null when it is full; stop() before each
   // real tree ends their run (the old cap on them)
-  function plant(rr, idx, take, stop) {
+  function plant(rr, idx, take, stop, thinReal = false) {
     const pick = (w) => { let u = rr() * 100; for (let i = 0; i < w.length; i++) { u -= w[i]; if (u < 0) return i + 1; } return 2; };
     const mkTree = (x, z, f, hm) => {
       const H0 = [0, 16, 12, 6, 10, 9][f], HR = [0, 10, 9, 4, 7, 8][f], CR = [0, 0.36, 0.34, 0.42, 0.2, 0.23][f];
@@ -2391,6 +2411,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       let f = +(TS[i / 3] || 0);
       if (f === 0 || f === 6) f = hm >= 17 ? pick(MIX.tall) : pick(MIX.street.map((w, j) => (f === 6 && j === 4 ? 0 : w)));
       const t = mkTree(x, z, f, hm);
+      // (three lobes, each grown to keep the crown's volume: t.g)
+      if (thinReal && t[5] > 3 && (f >= 3 || (crowd.has(i) && Math.hypot(x, z) > THIN_R))) { t.g = Math.cbrt(t[5] / 3); t[5] = 3; }
       if (i / 3 >= TN) t.inv = true;
       if (inSurveyed.has(i)) t.sv = true;
       const ok = take(t, false);
@@ -2479,6 +2501,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     // their place, and the inventories' fill the room the blob level and the fill's share leave. Tried 2026-12-24 with
     // one list nearest the campus first: the inventories' street trees round the campus took the views' budgets, and
     // LSE's Embankment and its gardens went bare)
+    let nThin = 0;
     plant(r, [...mapped, ...real.filter(([, i]) => i / 3 >= TN).map(([, i]) => i)], (t, fill, sv) => {
       if (trees.length + nGhost >= maxTrees * 2) return null;
       const keepF = fill ? 0 : FILL_KEEP, vv = t[5] * lobeV + treeV;
@@ -2492,8 +2515,9 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       if (sv) { for (let i = 0; i < n; i += 2) G[cs[i]] += cs[i + 1]; GV += vv; nGhost++; return true; }
       trees.push(t); lobesN += t[5];
       if (fill) nFill++; else if (t.inv) nInv++;
+      if (t.g) nThin++;
       return true;
-    }, () => false);
+    }, () => false, true);
     // The second pass: the ghosts' room goes to the real trees the first turned away: the surveyed parks' own first, so
     // they keep their masses where their fill is gone, then the rest, each in the first pass's order (nearest the campus,
     // the map's own first). Each view may draw no more triangles than the full fill drew in it, but its levels
@@ -2514,9 +2538,10 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
         for (let i = 0; i < n; i += 2) { U[cs[i]] += cs[i + 1]; VU[cs[i] >> 2] += cs[i + 1]; }
         UV += vv; trees.push(t); lobesN += t[5]; n2++;
         if (t.inv) nInv++;
+        if (t.g) nThin++;
       }
     }
-    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}; second pass ${n2}), fill ${nFill}; surveyed parks ${surveyed.size} (their trees drawn ${trees.filter((t) => t.sv).length}), fill left out ${nGhost}; turned away ${rej.join('/')}`;
+    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}; second pass ${n2}), fill ${nFill}; real in three lobes ${nThin} (crowded ${crowd.size}); surveyed parks ${surveyed.size} (their trees drawn ${trees.filter((t) => t.sv).length}), fill left out ${nGhost}; turned away ${rej.join('/')}`;
   }
   yield 'city:tree-meshes';
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
@@ -2529,7 +2554,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     m4.compose(pos.set(x, y, z), quat.setFromEuler(eul.set(r() * 3, r() * 3, r() * 3)), scl.set(sx, sy, sz));
     canopy.push([m4.clone(), c]);
   };
-  trees.forEach(([x, z, h, cr, f, nl]) => {
+  trees.forEach((tr) => {
+    const [x, z, h, cr, f, nl] = tr, gs = tr.g || 1;
     const pal = LEAF[f], base = new THREE.Color(pal[Math.floor(r() * pal.length)]).multiplyScalar(0.85 + r() * 0.3);
     const tint = () => base.clone().multiplyScalar(0.88 + r() * 0.24);
     let bot, by, bs;
@@ -2537,8 +2563,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       // plane: a high, broad, open crown of separate clumps round a top one, on a long clear stem
       const a0 = r() * Math.PI * 2;
       for (let i = 0; i < nl; i++) {
-        if (i === 0) { const s = cr * (0.4 + r() * 0.1); lobeAt(x + (r() - 0.5) * cr * 0.3, h - s * 0.85, z + (r() - 0.5) * cr * 0.3, s, s * 0.85, s, tint()); continue; }
-        const a = a0 + ((i - 1) / (nl - 1)) * Math.PI * 2 + (r() - 0.5) * 0.7, rad = cr * (0.5 + r() * 0.3), s = cr * (0.3 + r() * 0.12);
+        if (i === 0) { const s = cr * (0.4 + r() * 0.1) * gs; lobeAt(x + (r() - 0.5) * cr * 0.3, h - s * 0.85, z + (r() - 0.5) * cr * 0.3, s, s * 0.85, s, tint()); continue; }
+        const a = a0 + ((i - 1) / (nl - 1)) * Math.PI * 2 + (r() - 0.5) * 0.7, rad = cr * (0.5 + r() * 0.3), s = cr * (0.3 + r() * 0.12) * gs;
         lobeAt(x + Math.cos(a) * rad, h - cr * (0.55 + r() * 0.45), z + Math.sin(a) * rad, s, s * 0.8, s, tint());
       }
       bot = h - cr * 1.25; by = h - cr * 0.65; bs = [cr * 1.02, cr * 0.72, cr * 1.02];
@@ -2553,7 +2579,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     } else {
       // large broadleaf and small ornamental: a full rounded crown of overlapping lobes
       for (let i = 0; i < nl; i++) {
-        const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * cr * (f === 3 ? 0.5 : 0.6), s = cr * (f === 3 ? 0.5 + r() * 0.15 : 0.44 + r() * 0.18);
+        const a = r() * Math.PI * 2, rad = Math.sqrt(r()) * cr * (f === 3 ? 0.5 : 0.6), s = cr * (f === 3 ? 0.5 + r() * 0.15 : 0.44 + r() * 0.18) * Math.min(gs, 1.2);
         lobeAt(x + Math.cos(a) * rad, h - cr * 0.6 + (r() - 0.35) * cr * 0.7, z + Math.sin(a) * rad, s, s, s, tint());
       }
       bot = h - cr * 0.85; by = h - cr * 0.55; bs = [cr * 0.98, cr * 0.85, cr * 0.98];
