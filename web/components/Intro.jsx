@@ -200,6 +200,8 @@ function IntroPlayer({ replay }) {
         engine.begin();
         return;
       }
+      // (this world is not needed now: stop its build, so the next one's data and first frame are not kept waiting)
+      if (engine.halt) engine.halt();
       prefetch(u);
       switchingRef.current = true;
       setSwitching(true);

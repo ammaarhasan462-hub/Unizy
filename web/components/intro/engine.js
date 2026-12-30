@@ -194,7 +194,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
   const worldGen = () => { const views = camViews(W.keys); return imp ? buildSouthKenGen(renderer, { mobile, city: cityData, views }) : generic ? buildCityWorldGen(renderer, { mobile, city: cityData, site: uni, keepRects: W.keep, landmarks: W.landmarks || {}, views }) : buildLondonGen(renderer, { mobile, city: cityData, views }); };
   const campus = () => (imp ? buildImperial({ mobile }) : uni === 'qmul' ? buildQMUL({ mobile }) : uni === 'lse' ? buildLSE({ mobile }) : uni === 'kcl' ? buildKCL({ mobile }) : buildUCL({ mobile }));
   let london, ucl;
-  let worldReady = false, disposed = false;
+  let worldReady = false, disposed = false, halted = false;
   if (streamed) {
     // stand-ins until the world is built: the ground seen through the cloud gaps is a plain map, no river yet
     const plain = (c) => canvasTex(4, 4, (ctx) => { ctx.fillStyle = c; ctx.fillRect(0, 0, 4, 4); });
@@ -509,7 +509,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     state.timing.slices = 0;
     const slices = (gen, budget) => new Promise((res, rej) => {
       const step = () => {
-        if (disposed) { res(null); return; }
+        if (disposed || halted) { res(null); return; }
         const t = performance.now(), lim = Math.min(mobile ? 160 : 260, Math.max(budget, frameMs * 3, gpuMs > 30 && state.beginAt != null ? gpuMs * 0.5 : 0));
         state.timing.slices++;
         try {
@@ -580,7 +580,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     };
     let tb = performance.now();
     Promise.resolve(pending ? city : cityData).then((c) => { cityData = c || null; state.timing.data = Math.round(performance.now() - tb); tb = performance.now(); return disposed ? null : slices(build(), B); }).then((built) => {
-      if (!built || disposed) return null;
+      if (!built || disposed || halted) return null;
       [london, ucl] = built;
       cloudU.uMap.value = london.mapTex;
       cloudU.uEmis.value = london.emTex;
@@ -592,7 +592,7 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
       timed('liftLights', liftLights);
       return slices(prepare(), B);
     }).then(() => {
-      if (disposed || !london.group.parent) return;
+      if (disposed || halted || !london.group.parent) return;
       state.timing.prepared = Math.round(performance.now() - tb);
       // the shadow pass's depth shaders, and anything the slices missed, in one last small step
       timed('warmup', warmup);
@@ -801,6 +801,10 @@ export function createIntro(canvas, { mobile = false, onFrame, hold = false, uni
     // stop drawing (the canvas keeps its last frame): leaving the intro fades over a still picture, so the fade is
     // smooth however slow the machine is
     pause() { cancelAnimationFrame(raf); raf = 0; },
+    // stop building the world (another university was picked: this one is disposed after the title card's fade).
+    // Its slices would otherwise go on queueing work for the GPU in those 700 ms, which the next world's first frame
+    // then waits behind, and keep the main thread from the next city's data
+    halt() { halted = true; },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
