@@ -2357,7 +2357,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   // campus, where the camera never comes within the near level's 300 m of them, and for the small forms (ornamental,
   // slender, conifer: three or four lobes) everywhere. Only the planting that is drawn thins them: the old selection,
   // which sets the budgets, keeps their lobes as they were, so the same triangles hold more of the real trees
-  const CROWD_D = 6, CROWD_N = 2, THIN_R = 300;
+  const CROWD_D = 10, CROWD_N = 2, THIN_R = 300;
   const crowd = new Set();
   {
     const g = new Map(), gk = (x, z) => Math.floor(x / CROWD_D) * 100003 + Math.floor(z / CROWD_D);
