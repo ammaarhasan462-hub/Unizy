@@ -734,12 +734,16 @@ class Buf {
     // compact attributes: ~42 bytes a vertex (byte normals and colours)
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, (v) => Math.round(v * 127)), 3, true));
-    g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(this.c, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255)), 3, true));
+    // (plain loops: Int8Array.from with a map function was a quarter of a second of the build at every university)
+    const n0 = this.n, c0 = this.c, N = new Int8Array(n0.length), C = new Uint8Array(c0.length);
+    for (let i = 0; i < n0.length; i++) N[i] = Math.round(n0[i] * 127);
+    for (let i = 0; i < c0.length; i++) { const v = c0[i]; C[i] = Math.round((v > 1 ? 1 : v < 0 ? 0 : v) * 255); }
+    g.setAttribute('normal', new THREE.BufferAttribute(N, 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(C, 3, true));
     // uv carries metres along and up each wall (or across a roof): the facade layout and the texture scale both use it
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.w, 2));
     if (wall) g.setAttribute('aB', new THREE.Float32BufferAttribute(this.b, 4));
-    else g.setAttribute('aP', new THREE.BufferAttribute(Uint8Array.from(this.ex, (v) => Math.round(v * 255)), 1, true));
+    else { const e0 = this.ex, E = new Uint8Array(e0.length); for (let i = 0; i < e0.length; i++) E[i] = Math.round(e0[i] * 255); g.setAttribute('aP', new THREE.BufferAttribute(E, 1, true)); }
     const n = this.p.length / 3, ni = this.i.length;
     const idx = new (n > 65535 ? Uint32Array : Uint16Array)(ni + this.d.length);
     idx.set(this.i); idx.set(this.d, ni);
@@ -1103,19 +1107,46 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
   const rv = (data.rv || []).map((p) => p.map(dec));
   // is (x, z) on the river as mapped, or within m metres of its bank? (exact, for the map's own water areas)
   const rvBox = rv.map((rings) => { let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; rings[0].forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0, x1, z0, z1]; });
+  // (The river's outline runs to thousands of edges, and its box takes in most of the map, so testing every edge for
+  // every building, dock vertex and water triangle was 0.2-0.4 s of the build. Each outline's edges are indexed once,
+  // when first asked: by 25 m band of z for the crossing test, which only an edge spanning z can pass, and by 25 m cell
+  // for the distance, which only an edge whose box comes within m can pass. The same edges, the same sums: exact)
+  const RG = 25, rvIdx = [];
+  const rvIndex = (i) => {
+    const E = [], band = new Map(), cell = new Map();
+    const add = (m, k, e) => { let l = m.get(k); if (!l) m.set(k, (l = [])); l.push(e); };
+    rv[i].forEach((ring) => {
+      for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
+        const [xa, za] = ring[a], [xb, zb] = ring[b], e = E.length;
+        E.push(xa, za, xb, zb);
+        for (let k = Math.floor(Math.min(za, zb) / RG); k <= Math.floor(Math.max(za, zb) / RG); k++) add(band, k, e);
+        const cx0 = Math.floor(Math.min(xa, xb) / RG), cx1 = Math.floor(Math.max(xa, xb) / RG);
+        for (let k = Math.floor(Math.min(za, zb) / RG); k <= Math.floor(Math.max(za, zb) / RG); k++) for (let c = cx0; c <= cx1; c++) add(cell, c * 100003 + k, e);
+      }
+    });
+    return (rvIdx[i] = { E, band, cell });
+  };
   const onRiver = (x, z, m) => rv.some((rings, i) => {
     const [x0, x1, z0, z1] = rvBox[i];
     if (x < x0 - m || x > x1 + m || z < z0 - m || z > z1 + m) return false;
-    let ins = false, d = Infinity;
-    rings.forEach((ring) => {
-      for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-        const [xa, za] = ring[a], [xb, zb] = ring[b];
-        if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za + 1e-12) + xa) ins = !ins;
+    const { E, band, cell } = rvIdx[i] || rvIndex(i);
+    let ins = false;
+    const bl = band.get(Math.floor(z / RG));
+    if (bl) for (const e of bl) {
+      const xa = E[e], za = E[e + 1], xb = E[e + 2], zb = E[e + 3];
+      if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za + 1e-12) + xa) ins = !ins;
+    }
+    if (ins) return true;
+    if (!(m > 0)) return false;
+    for (let k = Math.floor((z - m) / RG); k <= Math.floor((z + m) / RG); k++) for (let c = Math.floor((x - m) / RG); c <= Math.floor((x + m) / RG); c++) {
+      const cl = cell.get(c * 100003 + k);
+      if (cl) for (const e of cl) {
+        const xa = E[e], za = E[e + 1], xb = E[e + 2], zb = E[e + 3];
         const dx = xb - xa, dz = zb - za, t = Math.max(0, Math.min(1, ((x - xa) * dx + (z - za) * dz) / (dx * dx + dz * dz || 1)));
-        d = Math.min(d, Math.hypot(x - xa - dx * t, z - za - dz * t));
+        if (Math.hypot(x - xa - dx * t, z - za - dz * t) < m) return true;
       }
-    });
-    return ins || d < m;
+    }
+    return false;
   });
   // canals and locks (lv 1) and docks and basins (lv 2), as flagged by the bake (dk: area index, level): set below their
   // towpath or quay between walls, cut out of the map's ground's alpha like the river. Clipped to the map, and clear of
