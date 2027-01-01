@@ -2492,11 +2492,14 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     const rej = [0, 0, 0, 0, 0, 0];
     const lt = [triOf(mobile ? lobe.mid : lobe.near), triOf(lobe.far), triOf(lobe.far) * 0.5], bt = triOf(blobGeo);
     const lobeV = lobe.near.attributes.position.count, treeV = blobGeo.attributes.position.count + 6;
+    // (the first two passes cost the blob as the base icosahedron it was, 20 triangles on 12 vertices, so they choose the
+    // same trees as before; the third spends what the 8-triangle blob saves)
+    const BT0 = 20, TV0 = 12 + 6;
     const sph = new THREE.Sphere(new THREE.Vector3(), CELL * 0.75 + 18);
     // (each 200 m cell's views: [component, level as the old selection drew it, level now, trunk drawn] a view that takes
     // it in, worked out once)
     const cellViews = new Map(), cs = new Float64Array(views.length * 2);
-    const costOf = (t, old) => {
+    const costOf = (t, old, blobT = BT0) => {
       const x = t[0], z = t[1], cx = Math.floor((x + H) / CELL), cz = Math.floor((z + H) / CELL), ck = cx * 1000 + cz;
       let cv = cellViews.get(ck);
       if (!cv) {
@@ -2514,7 +2517,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       // (into the one scratch array, its length returned: no garbage a tree)
       const o = old ? 1 : 2;
       let n = 0;
-      for (let i = 0; i < cv.length; i += 4) { cs[n++] = cv[i]; cs[n++] = (cv[i + o] < 3 ? t[5] * lt[cv[i + o]] : bt) + cv[i + 3]; }
+      for (let i = 0; i < cv.length; i += 4) { cs[n++] = cv[i]; cs[n++] = (cv[i + o] < 3 ? t[5] * lt[cv[i + o]] : blobT) + cv[i + 3]; }
       return n;
     };
     const NC = views.length * 4, B = new Float64Array(NC), F = new Float64Array(NC), U = new Float64Array(NC);
@@ -2522,7 +2525,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     {
       const base = Object.assign([], { lobes: 0, cost: 0 }), fillOf = new Set(), tk = oldTake(base);
       plant(rng(site.length * 977 + 31), mapped, (t, fill) => { const ok = tk(t); if (ok && fill) fillOf.add(t); return ok; }, () => base.length >= maxTrees * 0.6);
-      base.forEach((t) => { const n = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + treeV; for (let i = 0; i < n; i += 2) { B[cs[i]] += cs[i + 1]; if (fill) F[cs[i]] += cs[i + 1]; } BV += vv; if (fill) FV += vv; });
+      base.forEach((t) => { const n = costOf(t, true), fill = fillOf.has(t), vv = t[5] * lobeV + TV0; for (let i = 0; i < n; i += 2) { B[cs[i]] += cs[i + 1]; if (fill) F[cs[i]] += cs[i + 1]; } BV += vv; if (fill) FV += vv; });
     }
     let nInv = 0, nFill = 0, nGhost = 0, n2 = 0;
     // (a surveyed park's fill is planted as a ghost: it takes its room in the budget, so every choice after it is the one
@@ -2538,7 +2541,7 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     let nThin = 0;
     plant(r, [...mapped, ...real.filter(([, i]) => i / 3 >= TN).map(([, i]) => i)], (t, fill, sv) => {
       if (trees.length + nGhost >= maxTrees * 2) return null;
-      const keepF = fill ? 0 : FILL_KEEP, vv = t[5] * lobeV + treeV;
+      const keepF = fill ? 0 : FILL_KEEP, vv = t[5] * lobeV + TV0;
       if (UV + vv > BV - keepF * FV) { rej[4]++; if (!fill) retry.push(t); return false; }
       const n = costOf(t);
       // (a tree none of the views takes in would spend vertices on nothing)
@@ -2557,29 +2560,57 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     // the map's own first). Each view may draw no more triangles than the full fill drew in it, but its levels
     // lend to each other (in this pass only: everything else is planted by then, so the near trees cannot crowd out the
     // far ones), and no more vertices than the full fill's
-    // (2026-12-31: each view may now draw as many as the old selection drew in it, its levels together, and the
-    // vertices are the old selection's: the thinned crowns' saving and the fill's unspent room go to the real trees
-    // too, where the first pass's levels turned them away, as Queen Mary's far trees at the blob level. It ran only
-    // with the surveyed parks' ghosts to hand on, up to the first pass's own totals)
-    if (retry.length) {
-      const NV = views.length, VT = new Float64Array(NV), VU = new Float64Array(NV), UVmax = Math.max(UV, BV);
-      for (let j = 0; j < NC; j++) { VT[j >> 2] += Math.max(U[j], B[j]); U[j] -= G[j]; VU[j >> 2] += U[j]; }
+    if (nGhost) {
+      const NV = views.length, VT = new Float64Array(NV), VU = new Float64Array(NV), UVmax = UV;
+      for (let j = 0; j < NC; j++) { VT[j >> 2] += U[j]; U[j] -= G[j]; VU[j >> 2] += U[j]; }
       UV -= GV;
       for (const t of [...retry.filter((t) => t.sv), ...retry.filter((t) => !t.sv)]) {
         if (trees.length >= maxTrees * 2) break;
-        const vv = t[5] * lobeV + treeV;
+        const vv = t[5] * lobeV + TV0;
         if (UV + vv > UVmax) continue;
         const n = costOf(t);
         let ok = true;
         for (let i = 0; i < n && ok; i += 2) if (VU[cs[i] >> 2] + cs[i + 1] > VT[cs[i] >> 2] + 1e-6) ok = false;
         if (!ok) continue;
         for (let i = 0; i < n; i += 2) { U[cs[i]] += cs[i + 1]; VU[cs[i] >> 2] += cs[i + 1]; }
-        UV += vv; trees.push(t); lobesN += t[5]; n2++;
+        UV += vv; trees.push(t); lobesN += t[5]; n2++; t.in = true;
         if (t.inv) nInv++;
         if (t.g) nThin++;
       }
     }
-    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}; second pass ${n2}), fill ${nFill}; real in three lobes ${nThin} (crowded ${crowd.size}); surveyed parks ${surveyed.size} (their trees drawn ${trees.filter((t) => t.sv).length}), fill left out ${nGhost}; turned away ${rej.join('/')}`;
+    // The third pass (2026-12-31): the far blob is 8 triangles, not 20, and 6 vertices, not 12. What that saves in each
+    // view, against the trees the first two passes chose costed as before, goes to the real trees still turned away,
+    // in the same order (the surveyed parks' first, then nearest the campus, the map's own first); its levels together,
+    // so the far trees Queen Mary's blob level turned away come in. No view draws more triangles than it did, and the
+    // trees no more vertices
+    let n3 = 0;
+    if (retry.length) {
+      const NV = views.length, VM = new Float64Array(NV), VN = new Float64Array(NV);
+      let UVm = 0, UVn = 0;
+      for (const t of trees) {
+        let n = costOf(t);
+        for (let i = 0; i < n; i += 2) VM[cs[i] >> 2] += cs[i + 1];
+        n = costOf(t, false, bt);
+        for (let i = 0; i < n; i += 2) VN[cs[i] >> 2] += cs[i + 1];
+        UVm += t[5] * lobeV + TV0; UVn += t[5] * lobeV + treeV;
+      }
+      for (const t of [...retry.filter((t) => t.sv), ...retry.filter((t) => !t.sv)]) {
+        if (t.in) continue;
+        if (trees.length >= maxTrees * 2) break;
+        const vv = t[5] * lobeV + treeV;
+        if (UVn + vv > UVm) continue;
+        const n = costOf(t, false, bt);
+        if (!n) continue;
+        let ok = true;
+        for (let i = 0; i < n && ok; i += 2) if (VN[cs[i] >> 2] + cs[i + 1] > VM[cs[i] >> 2] + 1e-6) ok = false;
+        if (!ok) continue;
+        for (let i = 0; i < n; i += 2) VN[cs[i] >> 2] += cs[i + 1];
+        UVn += vv; trees.push(t); lobesN += t[5]; n3++; t.in = true;
+        if (t.inv) nInv++;
+        if (t.g) nThin++;
+      }
+    }
+    costN = `views ${views.length}, vertices ${UV} of ${BV}; real ${trees.length - nFill} (inventory ${nInv}; second pass ${n2}, third ${n3}), fill ${nFill}; real in three lobes ${nThin} (crowded ${crowd.size}); surveyed parks ${surveyed.size} (their trees drawn ${trees.filter((t) => t.sv).length}), fill left out ${nGhost}; turned away ${rej.join('/')}`;
   }
   yield 'city:tree-meshes';
   // each form's leaves (instance colours under the foliage shader's mottling) and bark
