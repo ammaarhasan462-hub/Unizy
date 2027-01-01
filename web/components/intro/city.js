@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { atmo } from './atmo';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { canvasTex, leafMaterial, plainMaterial, rng, runGen, treeGeometry, treeLevels, baseBox, groundBox } from './materials';
+import { blobGeometry, canvasTex, leafMaterial, plainMaterial, rng, runGen, treeLevels, baseBox, groundBox } from './materials';
 import { buildBridges } from './bridges';
 import { streetScene, vehR } from './street';
 
@@ -2235,6 +2235,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
       return false;
     };
   }
+  // (its own phase in the start-up's busy list: it was counted under the river's mask)
+  yield 'city:bridges';
   // the bridges over it
   // and, with the river lowered, its granite walls, the Embankment's lamps and festoons, and the boats on it
   if ((data.bg && data.bg.length) || low || docks.length) {
@@ -2461,7 +2463,8 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     out.push(t); out.lobes += t[5]; out.cost += c; return true;
   };
   // canopies (see the meshes below): their levels' triangles, for the budget by the camera's own frames
-  const lobe = treeLevels(5), blobGeo = treeGeometry(5, 0);
+  // (the blob: 8 triangles, 2026-12-31; it was the base icosahedron's 20, the largest share of the aerial frames' trees)
+  const lobe = treeLevels(5), blobGeo = blobGeometry(5);
   // (one blob a tree from 1300 m, where a crown is about 8 pixels across; it was 1800: the triangles that saves buy the
   // inventories' trees)
   const NEAR_AT = 300, BLOB_AT = 1300;
@@ -2554,9 +2557,13 @@ export function* buildCityGen(city, { mobile, H, site, keep = () => true, skip =
     // the map's own first). Each view may draw no more triangles than the full fill drew in it, but its levels
     // lend to each other (in this pass only: everything else is planted by then, so the near trees cannot crowd out the
     // far ones), and no more vertices than the full fill's
-    if (nGhost) {
-      const NV = views.length, VT = new Float64Array(NV), VU = new Float64Array(NV), UVmax = UV;
-      for (let j = 0; j < NC; j++) { VT[j >> 2] += U[j]; U[j] -= G[j]; VU[j >> 2] += U[j]; }
+    // (2026-12-31: each view may now draw as many as the old selection drew in it, its levels together, and the
+    // vertices are the old selection's: the thinned crowns' saving and the fill's unspent room go to the real trees
+    // too, where the first pass's levels turned them away, as Queen Mary's far trees at the blob level. It ran only
+    // with the surveyed parks' ghosts to hand on, up to the first pass's own totals)
+    if (retry.length) {
+      const NV = views.length, VT = new Float64Array(NV), VU = new Float64Array(NV), UVmax = Math.max(UV, BV);
+      for (let j = 0; j < NC; j++) { VT[j >> 2] += Math.max(U[j], B[j]); U[j] -= G[j]; VU[j >> 2] += U[j]; }
       UV -= GV;
       for (const t of [...retry.filter((t) => t.sv), ...retry.filter((t) => !t.sv)]) {
         if (trees.length >= maxTrees * 2) break;

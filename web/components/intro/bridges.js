@@ -939,19 +939,45 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
     // the roads and railways that cross them: a deck at street level over the water, its fascia, and a brick
     // parapet on each side (the ground is cut away under them). Runs over the water from 3 to 70 m; longer ones are a
     // towpath drawn along the edge, not a crossing.
-    const wet = (x, z) => docks.some(({ rings, outer }, i) => {
-      if (outer) return false;
-      const [x0, x1, z0, z1] = box[i];
-      if (x < x0 || x > x1 || z < z0 || z > z1) return false;
-      let ins = false;
+    // (Every road and railway is walked in 1.5 m steps, a few hundred thousand points a site. Each dock's edges are
+    // indexed once by 10 m band of z, so the crossing test reads only the edges that span the point's z, and a stretch
+    // of road whose box meets no dock's box is dry all along without a test: the same answers, in a fraction of the
+    // time. It was 0.4 s of Queen Mary's start-up, with its canals, docks and basins)
+    const WB = 10;
+    const bands = docks.map(({ rings, outer }) => {
+      if (outer) return null;
+      const m = new Map();
       rings.forEach((ring) => {
         for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
-          const [xa, za] = ring[a], [xb, zb] = ring[b];
-          if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za + 1e-12) + xa) ins = !ins;
+          const za = ring[a][1], zb = ring[b][1];
+          for (let k = Math.floor(Math.min(za, zb) / WB), k1 = Math.floor(Math.max(za, zb) / WB); k <= k1; k++) {
+            let l = m.get(k);
+            if (!l) m.set(k, (l = []));
+            l.push(ring[a][0], za, ring[b][0], zb);
+          }
         }
       });
+      return m;
+    });
+    const wetIn = (x, z, cand) => cand.some((i) => {
+      const [x0, x1, z0, z1] = box[i];
+      if (x < x0 || x > x1 || z < z0 || z > z1) return false;
+      const l = bands[i].get(Math.floor(z / WB));
+      if (!l) return false;
+      let ins = false;
+      for (let e = 0; e < l.length; e += 4) {
+        const xa = l[e], za = l[e + 1], xb = l[e + 2], zb = l[e + 3];
+        if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za + 1e-12) + xa) ins = !ins;
+      }
       return ins;
     });
+    const inner = docks.map((d, i) => i).filter((i) => !docks[i].outer);
+    const wet = (x, z) => wetIn(x, z, inner);
+    // the docks whose boxes meet the box of a stretch from (xa, za) to (xb, zb)
+    const candOf = (xa, za, xb, zb) => {
+      const lx = Math.min(xa, xb) - 1e-6, hx = Math.max(xa, xb) + 1e-6, lz = Math.min(za, zb) - 1e-6, hz = Math.max(za, zb) + 1e-6;
+      return inner.filter((i) => { const [x0, x1, z0, z1] = box[i]; return hx >= x0 && lx <= x1 && hz >= z0 && lz <= z1; });
+    };
     const deckC = new THREE.Color('#3f4043'), railC = new THREE.Color('#4b4640'), fasc = new THREE.Color('#2e2f31'), para = new THREE.Color('#6d5646'), parTop = new THREE.Color('#a29c90');
     const deck = (pa, pb, w, rail) => {
       const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
@@ -978,9 +1004,12 @@ export function buildBridges(list, { mobile = false, water = 0, banks = null, ri
       for (let i = 1; i < pts.length; i++) {
         const [xa, za] = pts[i - 1], [xb, zb] = pts[i], L = Math.hypot(xb - xa, zb - za);
         const n = Math.max(1, Math.ceil(L / 1.5));
+        const cand = candOf(xa, za, xb, zb);
+        // (no dock near this stretch: every point on it is dry, and end() after the first does nothing)
+        if (!cand.length) { end(); continue; }
         for (let j = i === 1 ? 0 : 1; j <= n; j++) {
           const x = xa + ((xb - xa) * j) / n, z = za + ((zb - za) * j) / n;
-          if (wet(x, z)) { if (!st) st = [x, z]; last = [x, z]; } else end();
+          if (wetIn(x, z, cand)) { if (!st) st = [x, z]; last = [x, z]; } else end();
         }
       }
       end();

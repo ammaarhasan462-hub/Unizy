@@ -12,17 +12,20 @@ function makeWorley(C, seed) {
   const r = rng(seed);
   const pts = new Float32Array(C * C * C * 3);
   for (let i = 0; i < pts.length; i++) pts[i] = r();
+  // (the wrapped cell of -1 .. C, looked up rather than worked out 27 times a sample: the same cells, the same sums)
+  const wrap = new Int32Array(C + 2);
+  for (let c = -1; c <= C; c++) wrap[c + 1] = ((c % C) + C) % C;
   return (x, y, z) => {
     const fx = x * C, fy = y * C, fz = z * C;
     const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
     let md = 9;
     for (let dz = -1; dz <= 1; dz++) {
-      const cz = iz + dz, wz = ((cz % C) + C) % C;
+      const cz = iz + dz, wz = wrap[cz + 1];
       for (let dy = -1; dy <= 1; dy++) {
-        const cy = iy + dy, wy = ((cy % C) + C) % C;
+        const cy = iy + dy, wy = wrap[cy + 1], row = (wz * C + wy) * C;
         for (let dx = -1; dx <= 1; dx++) {
-          const cx = ix + dx, wx = ((cx % C) + C) % C;
-          const k = ((wz * C + wy) * C + wx) * 3;
+          const cx = ix + dx, wx = wrap[cx + 1];
+          const k = (row + wx) * 3;
           const px = cx + pts[k] - fx, py = cy + pts[k + 1] - fy, pz = cz + pts[k + 2] - fz;
           const d = px * px + py * py + pz * pz;
           if (d < md) md = d;
@@ -52,7 +55,25 @@ function makeValue(P, seed) {
   };
 }
 
+// (the voxels by size, kept for the page: the world behind the picker has made them already when another
+// university is picked, and that world's engine is then replaced; the texture is new each time, as the old one is
+// disposed with its engine)
+const made = new Map();
+
 export function makeNoise3D(N = 64) {
+  if (!made.has(N)) made.set(N, noiseData(N));
+  const tex = new THREE.Data3DTexture(made.get(N), N, N, N);
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
+  tex.wrapS = tex.wrapT = tex.wrapR = THREE.RepeatWrapping;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function noiseData(N) {
   const w4 = makeWorley(4, 11), w8 = makeWorley(8, 23), w16 = makeWorley(16, 37), w32 = makeWorley(32, 51);
   const v4 = makeValue(4, 71), v8 = makeValue(8, 83), v16 = makeValue(16, 97);
   const R = new Float32Array(N * N * N);
@@ -66,9 +87,11 @@ export function makeNoise3D(N = 64) {
       for (let x = 0; x < N; x++, i++) {
         const xx = (x + 0.5) / N;
         const per = v4(xx, yy, zz) * 0.55 + v8(xx, yy, zz) * 0.3 + v16(xx, yy, zz) * 0.15;
-        const wor = 1 - (w4(xx, yy, zz) * 0.6 + w8(xx, yy, zz) * 0.28 + w16(xx, yy, zz) * 0.12);
+        // (the 8- and 16-cell Worley noise once a sample for both channels: it was worked out twice)
+        const a8 = w8(xx, yy, zz), a16 = w16(xx, yy, zz);
+        const wor = 1 - (w4(xx, yy, zz) * 0.6 + a8 * 0.28 + a16 * 0.12);
         const r = per * 0.45 + wor * 0.75;
-        const g = 1 - (w8(xx, yy, zz) * 0.5 + w16(xx, yy, zz) * 0.3 + w32(xx, yy, zz) * 0.2);
+        const g = 1 - (a8 * 0.5 + a16 * 0.3 + w32(xx, yy, zz) * 0.2);
         R[i] = r;
         G[i] = g;
         if (r < rmin) rmin = r; if (r > rmax) rmax = r;
@@ -83,13 +106,5 @@ export function makeNoise3D(N = 64) {
     data[j * 4 + 2] = 0;
     data[j * 4 + 3] = 255;
   }
-  const tex = new THREE.Data3DTexture(data, N, N, N);
-  tex.format = THREE.RGBAFormat;
-  tex.type = THREE.UnsignedByteType;
-  tex.wrapS = tex.wrapT = tex.wrapR = THREE.RepeatWrapping;
-  tex.minFilter = tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  tex.unpackAlignment = 1;
-  tex.needsUpdate = true;
-  return tex;
+  return data;
 }

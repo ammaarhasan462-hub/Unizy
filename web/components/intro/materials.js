@@ -359,6 +359,29 @@ export function treeGeometry(seed, detail = 2) {
   return g;
 }
 
+// A far tree's whole canopy as one blob (from 1300 m, where a crown is about 8 pixels across): a lumpy octahedron
+// stood on a face, so its outline is a hexagon seen from above and near enough one from the side, 8 triangles where the
+// base icosahedron was 20. Welded, so it shades round as the lobes do
+export function blobGeometry(seed) {
+  let g = new THREE.OctahedronGeometry(1, 0);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, 1, 0)));
+  g = mergeVertices(g, 1e-4);
+  const p = g.attributes.position;
+  const r = rng(seed);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    // (grown to the icosahedron's outline: its faces lie well inside its sphere, and on a face it is flatter, so
+    // 1.25 across and 1.69 up give the same width and height from the side and the same area from above)
+    const s = 0.92 + r() * 0.12;
+    p.setXYZ(i, x * s * 1.25, y * s * 1.69 * 0.86, z * s * 1.25);
+  }
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
 // A canopy lobe at three levels of detail on one set of vertices (one upload, and a farther level is the same lumpy
 // shape, not a new one): near, treeGeometry(seed, 1) (80 triangles); mid, each of the base icosahedron's 20 faces
 // halved along one edge, the halved edges a perfect matching of the faces, so every edge is split on both its faces or
