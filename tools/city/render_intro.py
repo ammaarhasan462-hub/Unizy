@@ -1,5 +1,5 @@
 """Render intro frames from the built site/ with headless Chrome (swiftshader).
-Usage: [UNI=imperial] [SHOTS=dir] [PROGS=1] [TRIS=1] python3 tools/city/render_intro.py desktop|mobile 0.25,0.36,0.56  -> /tmp/shots/in-*.png
+Usage: [UNI=imperial] [SHOTS=dir] [PROGS=1] [TRIS=1] [SETTLE=s] python3 tools/city/render_intro.py desktop|mobile 0.25,0.36,0.56  -> /tmp/shots/in-*.png
 Also prints the lag numbers for each frame (compare before and after; software rendering is slow, so only the change counts):
   intro starts (s: the clouds, right after the pick), engine up (s: the city built and shown), shader programs, city vertices (a far LOD copy that shares its near mesh's vertices counts once; a tiled instanced level counts every instance it can draw, userData.instTotal), and per frame: ms between frames, draw calls and triangles per frame, and GPU ms per frame where the GPU has a timer query (not under swiftshader).
 TRIS=1 also lists each frame's triangles and draw calls by material key (and THREE.LOD level, L0 nearest): the 14 with the most
@@ -91,6 +91,11 @@ with sync_playwright() as p:
         res([...m.entries()].map(([k, [t, n]]) => [k, t, n]).filter((e) => e[2] > 0).sort((p, q) => q[1] - p[1])); }); }); })"""
     print("gpu timer %s" % ("yes" if pg.evaluate("!!window.__smgIntro.debug.renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2')") else "n/a (no EXT_disjoint_timer_query_webgl2: software rendering)"))
     pg.wait_for_timeout(3000)
+    # SETTLE=s: wait s seconds more first. The engine steps its quality down (AO off, then the resolution and the
+    # clouds' steps) every 30 drawn frames that are slow, which under swiftshader every frame is: a build that draws its
+    # frames sooner reaches the lower steps sooner, and its frames look softer and cost less. Settled, before and after
+    # are measured at the same step (the pixel ratio, printed with each frame, shows it)
+    pg.wait_for_timeout(int(float(os.environ.get("SETTLE", "0")) * 1000))
     for v in ps:
         if v.startswith("f"):
             pg.evaluate(f"window.__smgIntro.jump(0); window.__smgIntro.state.forceFlash={int(v[1:])}")
@@ -101,7 +106,8 @@ with sync_playwright() as p:
         pg.screenshot(path=S+name+f"-{int(fv*1000):04d}.png")
         ms, calls, tris = pg.evaluate(LAG)
         gpu = pg.evaluate(GPU)
-        print("lag at %s: %.0f ms a frame, %d draw calls, %.4fM triangles%s" % (v, ms, calls, tris / 1e6, "" if gpu is None else ", gpu %.2f ms" % gpu), flush=True)
+        pr = pg.evaluate("window.__smgIntro.debug.renderer.getPixelRatio()")
+        print("lag at %s: %.0f ms a frame, %d draw calls, %.4fM triangles%s, pixel ratio %.2f" % (v, ms, calls, tris / 1e6, "" if gpu is None else ", gpu %.2f ms" % gpu, pr), flush=True)
         # TRIS=1: one frame's triangles and draw calls by material key (and the level of a THREE.LOD it is drawn at)
         if os.environ.get("TRIS"):
             rows = pg.evaluate(TRIS)
